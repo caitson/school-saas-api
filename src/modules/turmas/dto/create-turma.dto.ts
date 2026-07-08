@@ -8,6 +8,11 @@ export class CreateTurmaDto {
   @IsNotEmpty()
   nome: string;
 
+  @ApiProperty({ example: 'TURMA-2026-A' })
+  @IsString()
+  @IsNotEmpty()
+  codigo: string;
+
   @ApiProperty({ example: 2026 })
   @IsNumber()
   @IsNotEmpty()
@@ -17,11 +22,6 @@ export class CreateTurmaDto {
   @IsEnum(Turno)
   @IsNotEmpty()
   turno: Turno;
-
-  @ApiProperty({ example: 'cm...' })
-  @IsString()
-  @IsNotEmpty()
-  professorId: string;
 
   @ApiProperty({ example: 30 })
   @IsNumber()

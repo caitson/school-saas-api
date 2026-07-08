@@ -1,8 +1,8 @@
+// src/modules/matriculas/matriculas.service.ts
 import { Injectable, ConflictException, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
-import { UserRole, StatusMatricula } from '@prisma/client';
 import { CreateMatriculaDto } from './dto/create-matricula.dto';
 import { UpdateMatriculaDto } from './dto/update-matricula.dto';
-import { of } from 'rxjs';
+import { StatusMatricula } from '@prisma/client';
 import { PrismaService } from 'prisma/prisma.service';
 
 @Injectable()
@@ -14,25 +14,22 @@ export class MatriculasService {
   async create(createMatriculaDto: CreateMatriculaDto) {
     this.logger.log('📝 Criando nova matrícula...');
 
-    // Verificar se o aluno existe
-    const aluno = await this.prisma.usuario.findUnique({
-      where: { 
-        id: Number(createMatriculaDto.alunoId),
-        role: UserRole.aluno,
-      },
+    const aluno = await this.prisma.aluno.findUnique({
+      where: { id: createMatriculaDto.alunoId },
     });
 
     if (!aluno) {
       throw new NotFoundException('Aluno não encontrado');
     }
 
-    // Verificar se a turma existe
+    // Verificar se a turma existe e tem capacidade
     const turma = await this.prisma.turma.findUnique({
-      where: { id: Number(createMatriculaDto.turmaId) },
+      where: { id: createMatriculaDto.turmaId },
       include: {
-        _count: {
-          select: {
-            alunos: true,
+        matriculas: {
+          where: {
+            ativo: true,
+            statusMatricula: 'ativa',
           },
         },
       },
@@ -42,16 +39,15 @@ export class MatriculasService {
       throw new NotFoundException('Turma não encontrada');
     }
 
-    // Verificar capacidade da turma
-    if (turma._count.alunos >= turma.capacidade) {
+    const alunosMatriculados = turma.matriculas.length;
+    if (alunosMatriculados >= turma.capacidade) {
       throw new BadRequestException('Turma está lotada');
     }
 
-    // Verificar se aluno já está matriculado nesta turma no mesmo ano
     const existingMatricula = await this.prisma.matricula.findFirst({
       where: {
-        alunoId: Number(createMatriculaDto.alunoId),
-        turmaId: Number(createMatriculaDto.turmaId),
+        alunoId: createMatriculaDto.alunoId,
+        turmaId: createMatriculaDto.turmaId,
         anoLetivo: createMatriculaDto.anoLetivo,
         ativo: true,
       },
@@ -66,23 +62,27 @@ export class MatriculasService {
 
     const matricula = await this.prisma.matricula.create({
       data: {
-        alunoId: Number(createMatriculaDto.alunoId),
-        turmaId: Number(createMatriculaDto.turmaId),
+        alunoId: createMatriculaDto.alunoId || 0,
+        turmaId: createMatriculaDto.turmaId || 0,
         anoLetivo: createMatriculaDto.anoLetivo,
         valorMensalidade: createMatriculaDto.valorMensalidade,
         desconto: createMatriculaDto.desconto,
-        formaPagamento: createMatriculaDto.formaPagamento!,
+        formaPagamento: createMatriculaDto.formaPagamento,
         statusMatricula: createMatriculaDto.statusMatricula ?? StatusMatricula.pendente,
         observacao: createMatriculaDto.observacao,
         numeroMatricula,
       },
       include: {
         aluno: {
-          select: {
-            id: true,
-            nome: true,
-            apelido: true,
-            email: true,
+          include: {
+            usuario: {
+              select: {
+                id: true,
+                nome: true,
+                apelido: true,
+                email: true,
+              },
+            },
           },
         },
         turma: {
@@ -94,12 +94,6 @@ export class MatriculasService {
           },
         },
       },
-    });
-
-    // Atualizar turmaId do aluno
-    await this.prisma.usuario.update({
-      where: { id: Number(createMatriculaDto.alunoId) },
-      data: { turmaId: Number(createMatriculaDto.turmaId) },
     });
 
     this.logger.log(`✅ Matrícula criada: ${matricula.id}`);
@@ -115,11 +109,15 @@ export class MatriculasService {
       },
       include: {
         aluno: {
-          select: {
-            id: true,
-            nome: true,
-            apelido: true,
-            email: true,
+          include: {
+            usuario: {
+              select: {
+                id: true,
+                nome: true,
+                apelido: true,
+                email: true,
+              },
+            },
           },
         },
         turma: {
@@ -145,12 +143,15 @@ export class MatriculasService {
       where: { id },
       include: {
         aluno: {
-          select: {
-            id: true,
-            nome: true,
-            apelido: true,
-            email: true,
-            avatar: true,
+          include: {
+            usuario: {
+              select: {
+                id: true,
+                nome: true,
+                apelido: true,
+                email: true,
+              },
+            },
           },
         },
         turma: {
@@ -159,13 +160,6 @@ export class MatriculasService {
             nome: true,
             ano: true,
             turno: true,
-            professor: {
-              select: {
-                id: true,
-                nome: true,
-                apelido: true,
-              },
-            },
           },
         },
       },
@@ -212,11 +206,15 @@ export class MatriculasService {
       },
       include: {
         aluno: {
-          select: {
-            id: true,
-            nome: true,
-            apelido: true,
-            email: true,
+          include: {
+            usuario: {
+              select: {
+                id: true,
+                nome: true,
+                apelido: true,
+                email: true,
+              },
+            },
           },
         },
       },
@@ -240,13 +238,14 @@ export class MatriculasService {
     }
 
     // Se está mudando de turma, verificar capacidade
-    if (Number(updateMatriculaDto.turmaId) && Number(updateMatriculaDto.turmaId) !== Number(matricula.turmaId)) {
+    if (updateMatriculaDto.turmaId && updateMatriculaDto.turmaId !== matricula.turmaId) {
       const turma = await this.prisma.turma.findUnique({
-        where: { id: Number(updateMatriculaDto.turmaId) },
+        where: { id: updateMatriculaDto.turmaId },
         include: {
-          _count: {
-            select: {
-              alunos: true,
+          matriculas: {
+            where: {
+              ativo: true,
+              statusMatricula: 'ativa',
             },
           },
         },
@@ -256,21 +255,15 @@ export class MatriculasService {
         throw new NotFoundException('Turma não encontrada');
       }
 
-      if (turma._count.alunos >= turma.capacidade) {
+      if (turma.matriculas.length >= turma.capacidade) {
         throw new BadRequestException('Turma está lotada');
       }
-
-      // Atualizar turmaId do aluno
-      await this.prisma.usuario.update({
-        where: { id: matricula.alunoId },
-        data: { turmaId: Number(updateMatriculaDto.turmaId) },
-      });
     }
 
     const updated = await this.prisma.matricula.update({
       where: { id },
       data: {
-        turmaId: Number(updateMatriculaDto.turmaId),
+        turmaId: updateMatriculaDto.turmaId,
         statusMatricula: updateMatriculaDto.statusMatricula,
         valorMensalidade: updateMatriculaDto.valorMensalidade,
         desconto: updateMatriculaDto.desconto,
@@ -280,10 +273,14 @@ export class MatriculasService {
       },
       include: {
         aluno: {
-          select: {
-            id: true,
-            nome: true,
-            apelido: true,
+          include: {
+            usuario: {
+              select: {
+                id: true,
+                nome: true,
+                apelido: true,
+              },
+            },
           },
         },
         turma: {
@@ -323,10 +320,14 @@ export class MatriculasService {
       },
       include: {
         aluno: {
-          select: {
-            id: true,
-            nome: true,
-            apelido: true,
+          include: {
+            usuario: {
+              select: {
+                id: true,
+                nome: true,
+                apelido: true,
+              },
+            },
           },
         },
         turma: {
@@ -338,18 +339,31 @@ export class MatriculasService {
       },
     });
 
-    // Remover aluno da turma
-    await this.prisma.usuario.update({
-      where: { id: matricula.alunoId },
-      data: { turmaId: null },
-    });
-
     this.logger.log(`✅ Matrícula ${id} cancelada`);
     return updated;
   }
 
-  remove(id: number){
-    return of({ success: true, message: 'Removido com sucesso id'+id })
+  async remove(id: number) {
+    this.logger.log(`🗑️ Removendo matrícula ${id}...`);
+
+    const matricula = await this.prisma.matricula.findUnique({
+      where: { id },
+    });
+
+    if (!matricula) {
+      throw new NotFoundException('Matrícula não encontrada');
+    }
+
+    if (matricula.statusMatricula === 'ativa') {
+      throw new BadRequestException('Matrícula ativa não pode ser removida. Cancelar primeiro.');
+    }
+
+    await this.prisma.matricula.delete({
+      where: { id },
+    });
+
+    this.logger.log(`✅ Matrícula ${id} removida`);
+    return { message: 'Matrícula removida com sucesso' };
   }
 
   private gerarNumeroMatricula(): string {

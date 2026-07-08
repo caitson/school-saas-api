@@ -40,16 +40,12 @@ enum StatusMatricula {
   concluida
 }
 
-enum Situacao {
-  aprovado
-  reprovado
-  recuperacao
-}
-
 enum StatusPlanejamento {
   rascunho
   publicado
   revisao
+  aprovado
+  concluido
 }
 
 enum StatusFalta {
@@ -58,15 +54,7 @@ enum StatusFalta {
   abonada
 }
 
-enum RhRole {
-  professor
-  secretaria
-  coordenador 
-  diretor
-  inspetor 
-  rh
-}
-
+// ============ USUÁRIOS ============
 model Usuario {
   id            Int       @id @default(autoincrement())
   nome          String
@@ -77,72 +65,80 @@ model Usuario {
   ativo         Boolean   @default(true)
   dataCadastro  DateTime  @default(now())
   avatar        String?
-  turmaId       Int?
-  turma         Turma?    @relation("Alunos", fields: [turmaId], references: [id])
   
-  // Relacionamentos
-  matriculas    Matricula[]
-  notas         Nota[]
-  faltasAluno   Falta[]   @relation("AlunoFaltas")
-  faltasProfessor Falta[] @relation("ProfessorFaltas")
-  planosAula    PlanoAula[]
-  planejamentos Planejamento[]
-  professorDisciplinas ProfessorDisciplina[]
+  // ✅ Relacionamento com Aluno (1 para 1)
+  aluno         Aluno?    @relation("UsuarioAluno")
   
+  // ✅ Relacionamentos simplificados
+  planejamentos Planejamento[]  // ← Professor ministra estas disciplinas
+  notas         Nota[]          // ← Notas lançadas pelo professor
+  faltas        Falta[]         // ← Faltas registradas pelo professor (como professor)
+  planosAula    PlanoAula[]     // ← Planos de aula criados pelo professor
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+  
+  @@index([email])
+  @@index([role])
   @@map("usuarios")
-  turmas Turma[] @relation("ProfessorTurmas")
 }
 
-model Turma {
-  id            Int       @id @default(autoincrement())
-  nome          String
-  ano           Int
-  turno         Turno
-  professorId   Int
-  professor     Usuario   @relation("ProfessorTurmas", fields: [professorId], references: [id])
-  capacidade    Int
-  ativo         Boolean   @default(true)
-  dataCriacao   DateTime  @default(now())
-  
-  // Relacionamentos
-  alunos        Usuario[] @relation("Alunos")
-  matriculas    Matricula[]
-  notas         Nota[]
-  faltas        Falta[]
-  professorDisciplinas ProfessorDisciplina[]
-  
-  @@map("turmas")
-  planejamentos Planejamento[]
-}
-
+// ============ ALUNOS ============
 model Aluno {
   id                  Int             @id @default(autoincrement())
+  usuarioId           Int?            @unique
+  usuario             Usuario?        @relation("UsuarioAluno", fields: [usuarioId], references: [id])
+  
   nome                String
   apelido             String
   dataNascimento      DateTime
   genero              Genero
-  // nif                 String          @unique
   email               String          @unique
   telefone            String
   endereco            String
-  nomePai             String
-  nomeMae             String
-  telefoneResponsavel String
-  responsavel         String
+  nomePai             String?
+  nomeMae             String?
+  telefoneResponsavel String?
+  responsavel         String?
   dataInscricao       DateTime        @default(now())
-  numeroInscricao     String          @unique
   statusInscricao     StatusInscricao @default(ativa)
   observacao          String?
   ativo               Boolean         @default(true)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
   
-  // Relacionamentos
+  // ✅ Relacionamentos
   matriculas          Matricula[]
   notas               Nota[]
-  faltas              Falta[]
+  faltas              Falta[]         // ← Faltas do aluno
   
+  @@index([email])
   @@map("alunos")
 }
 
+// ============ TURMAS ============
+model Turma {
+  id            Int       @id @default(autoincrement())
+  nome          String
+  codigo        String    @unique
+  ano           Int
+  turno         Turno
+  capacidade    Int       @default(30)
+  ativo         Boolean   @default(true)
+  dataCriacao   DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  // ✅ Relacionamentos
+  matriculas    Matricula[]
+  notas         Nota[]
+  faltas        Falta[]
+  planejamentos Planejamento[]
+  
+  @@index([ano])
+  @@index([codigo])
+  @@map("turmas")
+}
+
+// ============ MATRÍCULAS ============
 model Matricula {
   id                Int             @id @default(autoincrement())
   alunoId           Int
@@ -156,21 +152,103 @@ model Matricula {
   numeroMatricula   String          @unique
   valorMensalidade  Decimal         @db.Decimal(10,2)
   desconto          Decimal?        @db.Decimal(10,2)
-  formaPagamento    String
+  formaPagamento    String?
   observacao        String?
   ativo             Boolean         @default(true)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
   
+  @@unique([alunoId, turmaId, anoLetivo])
+  @@index([alunoId])
+  @@index([turmaId])
   @@map("matriculas")
-  usuarios Usuario[]
 }
 
+// ============ DISCIPLINAS ============
+model Disciplina {
+  id                Int       @id @default(autoincrement())
+  nome              String
+  codigo            String    @unique
+  descricao         String?
+  cargaHoraria      Int
+  ativo             Boolean   @default(true)
+  dataCriacao       DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  
+  // ✅ Relacionamentos
+  planejamentos     Planejamento[]
+  notas             Nota[]
+  faltas            Falta[]
+  
+  @@index([codigo])
+  @@map("disciplinas")
+}
+
+// ============ PLANEJAMENTO ============
+model Planejamento {
+  id                Int       @id @default(autoincrement())
+  turmaId           Int
+  turma             Turma     @relation(fields: [turmaId], references: [id])
+  disciplinaId      Int
+  disciplina        Disciplina @relation(fields: [disciplinaId], references: [id])
+  professorId       Int
+  professor         Usuario   @relation(fields: [professorId], references: [id])
+  bimestre          Int       @db.SmallInt
+  anoLetivo         Int
+  cargaHorariaSemanal Int
+  objetivos         String?
+  conteudos         String[]
+  metodologia       String?
+  recursos          String[]
+  avaliacao         String?
+  status            StatusPlanejamento @default(rascunho)
+  dataInicio        DateTime?
+  dataFim           DateTime?
+  observacao        String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  
+  // ✅ Relacionamentos
+  planosAula        PlanoAula[]
+  
+  @@unique([turmaId, disciplinaId, professorId, bimestre, anoLetivo])
+  @@index([turmaId])
+  @@index([disciplinaId])
+  @@index([professorId])
+  @@map("planejamentos")
+}
+
+// ============ PLANOS DE AULA ============
+model PlanoAula {
+  id                Int       @id @default(autoincrement())
+  planejamentoId    Int
+  planejamento      Planejamento @relation(fields: [planejamentoId], references: [id])
+  titulo            String
+  objetivo          String
+  duracao           Int
+  materiais         String[]
+  desenvolvimento   String
+  avaliacao         String?
+  data              DateTime
+  observacao        String?
+  professorId       Int
+  professor         Usuario   @relation(fields: [professorId], references: [id])
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  
+  @@index([planejamentoId])
+  @@map("planos_aula")
+}
+
+// ============ NOTAS ============
 model Nota {
   id              Int       @id @default(autoincrement())
   alunoId         Int
   aluno           Aluno     @relation(fields: [alunoId], references: [id])
   turmaId         Int
   turma           Turma     @relation(fields: [turmaId], references: [id])
-  disciplina      String
+  disciplinaId    Int
+  disciplina      Disciplina @relation(fields: [disciplinaId], references: [id])
   bimestre        Int       @db.SmallInt
   valor           Decimal   @db.Decimal(5,2)
   peso            Decimal?  @db.Decimal(5,2)
@@ -179,106 +257,13 @@ model Nota {
   professor       Usuario   @relation(fields: [professorId], references: [id])
   observacao      String?
   
-  @@unique([alunoId, turmaId, disciplina, bimestre])
+  @@unique([alunoId, turmaId, disciplinaId, bimestre])
+  @@index([alunoId])
+  @@index([turmaId])
   @@map("notas")
 }
 
-model Funcionario {
-  id              Int       @id @default(autoincrement())
-  nome            String
-  apelido         String
-  email           String    @unique
-  telefone        String
-  nif             String    @unique
-  dataNascimento  DateTime
-  cargo           String
-  departamento    String
-  salario         Decimal   @db.Decimal(10,2)
-  dataAdmissao    DateTime  @default(now())
-  dataDemissao    DateTime?
-  ativo           Boolean   @default(true)
-  role            RhRole    // professor, secretaria, coordenador, diretor, inspetor, rh
-  formacao        String?
-  especialidade   String?
-  observacao      String?
-  
-  @@map("funcionarios")
-}
-
-model Disciplina {
-  id                Int       @id @default(autoincrement())
-  nome              String
-  codigo            String    @unique
-  descricao         String
-  cargaHoraria      Int
-  ativo             Boolean   @default(true)
-  dataCriacao       DateTime  @default(now())
-  
-  professores       ProfessorDisciplina[]
-  planejamentos     Planejamento[]
-  
-  @@map("disciplinas")
-  faltas Falta[]
-}
-
-model ProfessorDisciplina {
-  professorId       Int
-  professor         Usuario   @relation(fields: [professorId], references: [id])
-  disciplinaId      Int
-  disciplina        Disciplina @relation(fields: [disciplinaId], references: [id])
-  turmaId           Int
-  turma             Turma     @relation(fields: [turmaId], references: [id])
-  anoLetivo         Int
-  
-  @@id([professorId, disciplinaId, turmaId, anoLetivo])
-  @@map("professores_disciplinas")
-}
-
-model Planejamento {
-  id                Int       @id @default(autoincrement())
-  disciplinaId      Int
-  disciplina        Disciplina @relation(fields: [disciplinaId], references: [id])
-  turmaId           Int
-  turma             Turma     @relation(fields: [turmaId], references: [id])
-  professorId       Int
-  professor         Usuario   @relation(fields: [professorId], references: [id])
-  bimestre          Int       @db.SmallInt
-  anoLetivo         Int
-  objetivos         String
-  conteudos         String[]  // Armazenado como JSON
-  metodologia       String
-  recursos          String[]  // Armazenado como JSON
-  avaliacao         String
-  cronograma        Json      // Array de CronogramaItem
-  observacao        String?
-  status            StatusPlanejamento @default(rascunho)
-  dataCriacao       DateTime  @default(now())
-  dataPublicacao    DateTime?
-  ultimaAtualizacao DateTime  @updatedAt
-  
-  planosAula        PlanoAula[]
-  
-  @@map("planejamentos")
-}
-
-model PlanoAula {
-  id                Int       @id @default(autoincrement())
-  planejamentoId    Int
-  planejamento      Planejamento @relation(fields: [planejamentoId], references: [id])
-  titulo            String
-  objetivo          String
-  duracao           Int       // em minutos
-  materiais         String[]
-  desenvolvimento   String
-  avaliacao         String
-  data              DateTime
-  observacao        String?
-  professorId       Int
-  professor         Usuario   @relation(fields: [professorId], references: [id])
-  
-  @@map("planos_aula")
-}
-
+// ============ FALTAS ============
 model Falta {
   id                Int       @id @default(autoincrement())
   alunoId           Int
@@ -288,7 +273,7 @@ model Falta {
   disciplinaId      Int
   disciplina        Disciplina @relation(fields: [disciplinaId], references: [id])
   professorId       Int
-  professor         Usuario   @relation("ProfessorFaltas", fields: [professorId], references: [id])
+  professor         Usuario   @relation(fields: [professorId], references: [id])
   data              DateTime
   justificada       Boolean   @default(false)
   justificativa     String?
@@ -298,6 +283,7 @@ model Falta {
   dataJustificativa DateTime?
   
   @@unique([alunoId, turmaId, disciplinaId, data])
+  @@index([alunoId])
+  @@index([turmaId])
   @@map("faltas")
-  usuarios Usuario[] @relation("AlunoFaltas")
 }

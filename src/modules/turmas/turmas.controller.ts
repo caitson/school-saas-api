@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Put, ParseUUIDPipe } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Put, ParseIntPipe } from '@nestjs/common';
 import { TurmasService } from './turmas.service';
 import { CreateTurmaDto } from './dto/create-turma.dto';
 import { UpdateTurmaDto } from './dto/update-turma.dto';
@@ -34,7 +34,7 @@ export class TurmasController {
   @Roles(UserRole.admin, UserRole.secretaria, UserRole.professor)
   @ApiOperation({ summary: 'Buscar turma por ID' })
   @ApiParam({ name: 'id', description: 'ID da turma' })
-  findOne(@Param('id', ParseUUIDPipe) id: number) {
+  findOne(@Param('id', ParseIntPipe) id: number) {
     return this.turmasService.findOne(id);
   }
 
@@ -42,7 +42,7 @@ export class TurmasController {
   @Roles(UserRole.admin, UserRole.secretaria, UserRole.professor)
   @ApiOperation({ summary: 'Buscar alunos de uma turma' })
   @ApiParam({ name: 'id', description: 'ID da turma' })
-  getAlunosByTurma(@Param('id', ParseUUIDPipe) id: string) {
+  getAlunosByTurma(@Param('id', ParseIntPipe) id: number) {
     return this.turmasService.getAlunosByTurma(id);
   }
 
@@ -51,7 +51,7 @@ export class TurmasController {
   @ApiOperation({ summary: 'Atualizar turma' })
   @ApiParam({ name: 'id', description: 'ID da turma' })
   update(
-    @Param('id', ParseUUIDPipe) id: number,
+    @Param('id', ParseIntPipe) id: number,
     @Body() updateTurmaDto: UpdateTurmaDto,
   ) {
     return this.turmasService.update(id, updateTurmaDto);
@@ -62,7 +62,7 @@ export class TurmasController {
   @ApiOperation({ summary: 'Alterar status da turma' })
   @ApiParam({ name: 'id', description: 'ID da turma' })
   changeStatus(
-    @Param('id', ParseUUIDPipe) id: number,
+    @Param('id', ParseIntPipe) id: number,
     @Body('ativo') ativo: boolean,
   ) {
     return this.turmasService.changeStatus(id, ativo);
@@ -72,7 +72,7 @@ export class TurmasController {
   @Roles(UserRole.admin)
   @ApiOperation({ summary: 'Remover turma' })
   @ApiParam({ name: 'id', description: 'ID da turma' })
-  remove(@Param('id', ParseUUIDPipe) id: number) {
+  remove(@Param('id', ParseIntPipe) id: number) {
     return this.turmasService.remove(id);
   }
 }

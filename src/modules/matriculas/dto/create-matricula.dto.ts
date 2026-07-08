@@ -4,14 +4,14 @@ import { StatusMatricula } from '@prisma/client';
 
 export class CreateMatriculaDto {
   @ApiProperty({ example: 'cm...' })
-  @IsString()
+  @IsNumber()
   @IsNotEmpty()
-  alunoId: string;
+  alunoId?: number;
 
   @ApiProperty({ example: 'cm...' })
-  @IsString()
+  @IsNumber()
   @IsNotEmpty()
-  turmaId: string;
+  turmaId?: number;
 
   @ApiProperty({ example: 2026 })
   @IsNumber()

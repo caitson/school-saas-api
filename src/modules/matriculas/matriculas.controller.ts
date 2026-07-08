@@ -22,6 +22,7 @@ export class MatriculasController {
   @ApiResponse({ status: 409, description: 'Aluno já matriculado nesta turma' })
   @ApiResponse({ status: 400, description: 'Turma lotada' })
   create(@Body() createMatriculaDto: CreateMatriculaDto) {
+    console.log("Chegando aqui :: ",createMatriculaDto)
     return this.matriculasService.create(createMatriculaDto);
   }
 

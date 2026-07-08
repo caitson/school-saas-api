@@ -1,5 +1,5 @@
+// src/modules/turmas/turmas.service.ts
 import { Injectable, ConflictException, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
-import { UserRole } from '@prisma/client';
 import { CreateTurmaDto } from './dto/create-turma.dto';
 import { UpdateTurmaDto } from './dto/update-turma.dto';
 import { PrismaService } from 'prisma/prisma.service';
@@ -13,51 +13,22 @@ export class TurmasService {
   async create(createTurmaDto: CreateTurmaDto) {
     this.logger.log('📝 Criando nova turma...');
 
-    // Verificar se o professor existe
-    const professor = await this.prisma.usuario.findUnique({
-      where: { 
-        id: Number(createTurmaDto.professorId),
-        role: UserRole.professor,
-      },
-    });
-
-    console.log("Prof")
-
-    if (!professor) {
-      throw new NotFoundException('Professor não encontrado');
-    }
-
-    // Verificar se já existe turma com mesmo nome e ano
-    const existingTurma = await this.prisma.turma.findFirst({
-      where: {
-        nome: createTurmaDto.nome,
-        ano: createTurmaDto.ano,
-        ativo: true,
-      },
+    const existingTurma = await this.prisma.turma.findUnique({
+      where: { codigo: createTurmaDto.codigo },
     });
 
     if (existingTurma) {
-      throw new ConflictException('Já existe uma turma com este nome e ano');
+      throw new ConflictException('Já existe uma turma com este código');
     }
-
+    
     const turma = await this.prisma.turma.create({
       data: {
         nome: createTurmaDto.nome,
+        codigo: createTurmaDto.codigo,
         ano: createTurmaDto.ano,
         turno: createTurmaDto.turno,
-        professorId: Number(createTurmaDto.professorId),
-        capacidade: createTurmaDto.capacidade,
+        capacidade: createTurmaDto.capacidade || 30,
         ativo: createTurmaDto.ativo ?? true,
-      },
-      include: {
-        professor: {
-          select: {
-            id: true,
-            nome: true,
-            apelido: true,
-            email: true,
-          },
-        },
       },
     });
 
@@ -73,18 +44,37 @@ export class TurmasService {
         ativo: true,
       },
       include: {
-        professor: {
-          select: {
-            id: true,
-            nome: true,
-            apelido: true,
-            email: true,
+        matriculas: {
+          where: {
+            ativo: true,
+            statusMatricula: 'ativa',
+          },
+          include: {
+            aluno: {
+              include: {
+                usuario: {
+                  select: {
+                    id: true,
+                    nome: true,
+                    apelido: true,
+                    email: true,
+                  },
+                },
+              },
+            },
           },
         },
-        _count: {
-          select: {
-            alunos: true,
-            matriculas: true,
+        planejamentos: {
+          include: {
+            disciplina: true,
+            professor: {
+              select: {
+                id: true,
+                nome: true,
+                apelido: true,
+                email: true,
+              },
+            },
           },
         },
       },
@@ -101,27 +91,6 @@ export class TurmasService {
     const turma = await this.prisma.turma.findUnique({
       where: { id },
       include: {
-        professor: {
-          select: {
-            id: true,
-            nome: true,
-            apelido: true,
-            email: true,
-            avatar: true,
-          },
-        },
-        alunos: {
-          where: {
-            ativo: true,
-          },
-          select: {
-            id: true,
-            nome: true,
-            apelido: true,
-            email: true,
-            avatar: true,
-          },
-        },
         matriculas: {
           where: {
             ativo: true,
@@ -129,18 +98,62 @@ export class TurmasService {
           },
           include: {
             aluno: {
-              select: {
-                id: true,
-                nome: true,
-                apelido: true,
+              include: {
+                usuario: {
+                  select: {
+                    id: true,
+                    nome: true,
+                    apelido: true,
+                    email: true,
+                  },
+                },
               },
             },
           },
         },
-        _count: {
-          select: {
-            alunos: true,
-            matriculas: true,
+        planejamentos: {
+          include: {
+            disciplina: true,
+            professor: {
+              select: {
+                id: true,
+                nome: true,
+                apelido: true,
+                email: true,
+              },
+            },
+          },
+        },
+        notas: {
+          include: {
+            aluno: {
+              include: {
+                usuario: {
+                  select: {
+                    id: true,
+                    nome: true,
+                    apelido: true,
+                  },
+                },
+              },
+            },
+            disciplina: true,
+          },
+        },
+        faltas: {
+          include: {
+            aluno: {
+              include: {
+                usuario: {
+                  select: {
+                    id: true,
+                    nome: true,
+                    apelido: true,
+                  },
+                },
+              },
+            },
+            disciplina: true,
           },
         },
       },
@@ -164,36 +177,46 @@ export class TurmasService {
       throw new NotFoundException('Turma não encontrada');
     }
 
-    // Se está trocando de professor, verificar se o novo professor existe
-    if (updateTurmaDto.professorId) {
-      const professor = await this.prisma.usuario.findUnique({
-        where: { 
-          id: Number(updateTurmaDto.professorId),
-          role: UserRole.professor,
-        },
-      });
+    const data: any = {};
 
-      if (!professor) {
-        throw new NotFoundException('Professor não encontrado');
-      }
-    }
+    if (updateTurmaDto.nome) data.nome = updateTurmaDto.nome;
+    if (updateTurmaDto.codigo) data.codigo = updateTurmaDto.codigo;
+    if (updateTurmaDto.ano) data.ano = updateTurmaDto.ano;
+    if (updateTurmaDto.turno) data.turno = updateTurmaDto.turno;
+    if (updateTurmaDto.capacidade) data.capacidade = updateTurmaDto.capacidade;
+    if (updateTurmaDto.ativo !== undefined) data.ativo = updateTurmaDto.ativo;
 
     const updated = await this.prisma.turma.update({
       where: { id },
-      data: {
-        nome: updateTurmaDto.nome,
-        ano: updateTurmaDto.ano,
-        turno: updateTurmaDto.turno,
-        professorId: Number(updateTurmaDto.professorId),
-        capacidade: updateTurmaDto.capacidade,
-        ativo: updateTurmaDto.ativo,
-      },
+      data,
       include: {
-        professor: {
-          select: {
-            id: true,
-            nome: true,
-            apelido: true,
+        matriculas: {
+          where: { ativo: true },
+          include: {
+            aluno: {
+              include: {
+                usuario: {
+                  select: {
+                    id: true,
+                    nome: true,
+                    apelido: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+        planejamentos: {
+          include: {
+            disciplina: true,
+            professor: {
+              select: {
+                id: true,
+                nome: true,
+                apelido: true,
+                email: true,
+              },
+            },
           },
         },
       },
@@ -214,11 +237,6 @@ export class TurmasService {
             statusMatricula: 'ativa',
           },
         },
-        alunos: {
-          where: {
-            ativo: true,
-          },
-        },
       },
     });
 
@@ -226,9 +244,8 @@ export class TurmasService {
       throw new NotFoundException('Turma não encontrada');
     }
 
-    // Verificar se tem alunos ou matrículas ativas
-    if (turma.alunos.length > 0 || turma.matriculas.length > 0) {
-      throw new BadRequestException('Turma possui alunos ou matrículas ativas. Não pode ser removida.');
+    if (turma.matriculas.length > 0) {
+      throw new BadRequestException('Turma possui matrículas ativas. Não pode ser removida.');
     }
 
     await this.prisma.turma.delete({
@@ -256,6 +273,7 @@ export class TurmasService {
       select: {
         id: true,
         nome: true,
+        codigo: true,
         ativo: true,
       },
     });
@@ -264,27 +282,36 @@ export class TurmasService {
     return updated;
   }
 
-  async getAlunosByTurma(turmaId: string) {
+  async getAlunosByTurma(turmaId: number) {
     this.logger.log(`📋 Buscando alunos da turma ${turmaId}...`);
 
     const turma = await this.prisma.turma.findUnique({
-      where: { id: Number(turmaId) },
-      select: {
-        id: true,
-        nome: true,
-        alunos: {
+      where: { id: turmaId },
+      include: {
+        matriculas: {
           where: {
             ativo: true,
+            statusMatricula: 'ativa',
           },
-          select: {
-            id: true,
-            nome: true,
-            apelido: true,
-            email: true,
-            avatar: true,
+          include: {
+            aluno: {
+              include: {
+                usuario: {
+                  select: {
+                    id: true,
+                    nome: true,
+                    apelido: true,
+                    email: true,
+                    avatar: true,
+                  },
+                },
+              },
+            },
           },
           orderBy: {
-            nome: 'asc',
+            aluno: {
+              nome: 'asc',
+            },
           },
         },
       },

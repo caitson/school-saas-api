@@ -19,7 +19,6 @@ import { Roles } from 'src/common/decorators/roles.decorator';
 import { RolesGuard } from 'src/common/guards/roles.guard';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { UserRole } from '@prisma/client';
-import { Public } from 'src/common/decorators/public.decorator';
 
 @ApiTags('users')
 @Controller('users')
@@ -27,13 +26,6 @@ import { Public } from 'src/common/decorators/public.decorator';
 @ApiBearerAuth()
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
-
-  @Public()
-  @Get('/ping')
-  @ApiOperation({ summary: 'Verificar disponibilidade do serviço!' })
-  ping() {
-    return this.usersService.sendPing();
-  }
 
   @Post()
   @Roles('admin')
