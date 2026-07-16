@@ -11,6 +11,14 @@ import { RolesGuard } from './common/guards/roles.guard';
 import { AlunosModule } from './modules/alunos/alunos.module';
 import { MatriculasModule } from './modules/matriculas/matriculas.module';
 import { TurmasModule } from './modules/turmas/turmas.module';
+import { PlanejamentosModule } from './modules/planejamentos/planejamentos.module';
+import { NotasModule } from './modules/notas/notas.module';
+import { FaltasModule } from './modules/faltas/faltas.module';
+import { PlanosAulaModule } from './modules/planos-aula/planos-aula.module';
+import { DisciplinasModule } from './modules/disciplinas/disciplinas.module';
+import { ComunicadoModule } from './modules/comunicado/comunicado.module';
+import { FinanceiroModule } from './modules/financeiro/financeiro.module';
+import { RhModule } from './modules/rh/rh.module';
 
 @Module({
   imports: [
@@ -25,6 +33,14 @@ import { TurmasModule } from './modules/turmas/turmas.module';
     AlunosModule,
     MatriculasModule,
     TurmasModule,
+    PlanejamentosModule,
+    NotasModule,
+    FaltasModule,
+    PlanosAulaModule,
+    DisciplinasModule,
+    ComunicadoModule,
+    FinanceiroModule,
+    RhModule
   ],
   controllers: [AppController],
   providers: [

@@ -4,12 +4,13 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from 'prisma/prisma.service';
+import { FilterUserDto } from './dto/filter-user.dto';
 
 @Injectable()
 export class UsersService {
   private readonly logger = new Logger(UsersService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
   async create(createUserDto: CreateUserDto) {
     this.logger.log('📝 Criando novo usuário...');
@@ -50,10 +51,123 @@ export class UsersService {
     return user;
   }
 
-  async findAll() {
+  async findAll(filterDto: FilterUserDto) {
+    this.logger.log('📋 Listando usuários com paginação...');
+
+    const {
+      nome, email, role, ativo, alunoId, hasAluno,
+      page = 1, limit = 10, sortBy = 'dataCadastro', order = 'desc', search
+    } = filterDto;
+
+    const where: any = {};
+
+    if (nome) where.nome = { contains: nome, mode: 'insensitive' };
+    if (email) where.email = { contains: email, mode: 'insensitive' };
+    if (role) where.role = role;
+    if (ativo !== undefined) where.ativo = ativo;
+
+    if (hasAluno !== undefined) {
+      where.aluno = hasAluno ? { isNot: null } : { is: null };
+    }
+
+    if (alunoId) {
+      where.aluno = { id: alunoId };
+    }
+
+    if (search) {
+      where.OR = [
+        { nome: { contains: search, mode: 'insensitive' } },
+        { apelido: { contains: search, mode: 'insensitive' } },
+        { email: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.prisma.usuario.findMany({
+        where,
+        select: {
+          id: true,
+          nome: true,
+          apelido: true,
+          email: true,
+          role: true,
+          avatar: true,
+          ativo: true,
+          createdAt: true,
+          updatedAt: true,
+          aluno: {
+            select: {
+              id: true,
+              nome: true,
+              apelido: true,
+              email: true,
+              telefone: true,
+            },
+          },
+          planejamentos: {
+            select: {
+              id: true,
+              disciplina: {
+                select: {
+                  id: true,
+                  nome: true,
+                  codigo: true,
+                },
+              },
+              turma: {
+                select: {
+                  id: true,
+                  nome: true,
+                  ano: true,
+                },
+              },
+            },
+            take: 5,
+          },
+        },
+        skip,
+        take: Number(limit),
+        orderBy: {
+          [sortBy]: order,
+        },
+      }),
+      this.prisma.usuario.count({ where }),
+    ]);
+
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      data: data,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNext: page < totalPages,
+        hasPrevious: page > 1,
+      },
+    };
+  }
+
+  async findAllWithoutPagination(profil?: string) {
+    console.log("Role :: ", profil)
+    const where: any = {};
+
+    if (profil) {
+      const validRoles = ['admin', 'professor', 'aluno', 'secretaria', 'rh', 'financeiro'];
+      if (validRoles.includes(profil)) {
+        where.role = profil;
+      } else {
+        throw new BadRequestException(`Role inválida: ${profil}`);
+      }
+    }
+
     this.logger.log('📋 Listando todos os usuários...');
 
     return this.prisma.usuario.findMany({
+      where,
       select: {
         id: true,
         nome: true,
@@ -62,7 +176,7 @@ export class UsersService {
         role: true,
         avatar: true,
         ativo: true,
-        dataCadastro: true,
+        createdAt: true,
         aluno: {
           select: {
             id: true,
@@ -99,7 +213,7 @@ export class UsersService {
         role: true,
         avatar: true,
         ativo: true,
-        dataCadastro: true,
+        createdAt: true,
         updatedAt: true,
         aluno: {
           select: {
@@ -181,7 +295,6 @@ export class UsersService {
         role: true,
         avatar: true,
         ativo: true,
-        dataCadastro: true,
         updatedAt: true,
       },
     });

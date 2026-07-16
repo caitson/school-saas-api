@@ -3,6 +3,8 @@ import { Injectable, ConflictException, NotFoundException, BadRequestException, 
 import { CreateTurmaDto } from './dto/create-turma.dto';
 import { UpdateTurmaDto } from './dto/update-turma.dto';
 import { PrismaService } from 'prisma/prisma.service';
+import { FilterTurmaDto } from './dto/filter-turma.dto';
+import { PaginationUtil } from 'src/common/utils/pagination.util';
 
 @Injectable()
 export class TurmasService {
@@ -84,6 +86,38 @@ export class TurmasService {
       ],
     });
   }
+
+  async findAllWhitePaginations(filterDto: FilterTurmaDto) {
+    this.logger.log('📋 Listando turmas com paginação...');
+
+    const { nome, codigo, ano, turno, ativo, professorId } = filterDto;
+
+    const filters: any = {};
+
+    if (nome) filters.nome = { contains: nome, mode: 'insensitive' };
+    if (codigo) filters.codigo = { contains: codigo, mode: 'insensitive' };
+    if (ano) filters.ano = Number(ano);
+    if (turno) filters.turno = turno;
+    if (ativo !== undefined) filters.ativo = ativo;
+    if (professorId) {
+      filters.planejamentos = {
+        some: {
+          professorId,
+          ativo: true,
+        },
+      };
+    }
+
+    const searchFields = ['nome', 'codigo'];
+
+    return PaginationUtil.paginate(
+      this.prisma.turma,
+      filterDto,
+      filters,
+      searchFields,
+    );
+  }
+
 
   async findOne(id: number) {
     this.logger.log(`🔍 Buscando turma ${id}...`);
@@ -282,45 +316,198 @@ export class TurmasService {
     return updated;
   }
 
-  async getAlunosByTurma(turmaId: number) {
+  // async getAlunosByTurma(turmaId: number) {
+  //   this.logger.log(`📋 Buscando alunos da turma ${turmaId}...`);
+
+  //   const turma = await this.prisma.turma.findUnique({
+  //     where: { id: turmaId },
+  //     include: {
+  //       matriculas: {
+  //         where: {
+  //           ativo: true,
+  //           statusMatricula: 'ativa',
+  //         },
+  //         include: {
+  //           aluno: {
+  //             include: {
+  //               usuario: {
+  //                 select: {
+  //                   id: true,
+  //                   nome: true,
+  //                   apelido: true,
+  //                   email: true,
+  //                   avatar: true,
+  //                 },
+  //               },
+  //             },
+  //           },
+  //         },
+  //         orderBy: {
+  //           aluno: {
+  //             nome: 'asc',
+  //           },
+  //         },
+  //       },
+  //     },
+  //   });
+
+  //   if (!turma) {
+  //     throw new NotFoundException('Turma não encontrada');
+  //   }
+
+  //   return turma;
+  // }
+
+  async getAlunosByTurma(
+    turmaId: number,
+    options: {
+      page: number;
+      limit: number;
+      search?: string;
+    },
+  ) {
     this.logger.log(`📋 Buscando alunos da turma ${turmaId}...`);
+
+    const { page, limit, search } = options;
+    const skip = (page - 1) * limit;
 
     const turma = await this.prisma.turma.findUnique({
       where: { id: turmaId },
-      include: {
-        matriculas: {
-          where: {
-            ativo: true,
-            statusMatricula: 'ativa',
-          },
-          include: {
-            aluno: {
-              include: {
-                usuario: {
-                  select: {
-                    id: true,
-                    nome: true,
-                    apelido: true,
-                    email: true,
-                    avatar: true,
-                  },
-                },
-              },
-            },
-          },
-          orderBy: {
-            aluno: {
-              nome: 'asc',
-            },
-          },
-        },
-      },
     });
 
     if (!turma) {
       throw new NotFoundException('Turma não encontrada');
     }
 
-    return turma;
+    // Construir filtros
+    const where: any = {
+      matriculas: {
+        some: {
+          turmaId,
+          ativo: true,
+          statusMatricula: 'ativa',
+        },
+      },
+      ativo: true,
+    };
+
+    if (search) {
+      where.OR = [
+        { nome: { contains: search, mode: 'insensitive' } },
+        { apelido: { contains: search, mode: 'insensitive' } },
+        { email: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+
+    const [alunos, total] = await Promise.all([
+      this.prisma.aluno.findMany({
+        where,
+        include: {
+          usuario: {
+            select: {
+              id: true,
+              email: true,
+              role: true,
+              ativo: true,
+              avatar: true,
+            },
+          },
+          matriculas: {
+            where: {
+              turmaId,
+              ativo: true,
+              statusMatricula: 'ativa',
+            },
+            include: {
+              turma: {
+                select: {
+                  id: true,
+                  nome: true,
+                  ano: true,
+                  turno: true,
+                },
+              },
+            },
+          },
+        },
+        skip,
+        take: limit,
+        orderBy: {
+          nome: 'asc',
+        },
+      }),
+      this.prisma.aluno.count({ where }),
+    ]);
+
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      data: alunos,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNext: page < totalPages,
+        hasPrevious: page > 1,
+      },
+    };
   }
+
+  async getAlunosByTurmaAll(turmaId: number) {
+    this.logger.log(`📋 Buscando todos os alunos da turma ${turmaId}...`);
+
+    const turma = await this.prisma.turma.findUnique({
+      where: { id: turmaId },
+    });
+
+    if (!turma) {
+      throw new NotFoundException('Turma não encontrada');
+    }
+
+    return this.prisma.aluno.findMany({
+      where: {
+        matriculas: {
+          some: {
+            turmaId,
+            ativo: true,
+            statusMatricula: 'ativa',
+          },
+        },
+        ativo: true,
+      },
+      include: {
+        usuario: {
+          select: {
+            id: true,
+            email: true,
+            role: true,
+            ativo: true,
+            avatar: true,
+          },
+        },
+        matriculas: {
+          where: {
+            turmaId,
+            ativo: true,
+            statusMatricula: 'ativa',
+          },
+          include: {
+            turma: {
+              select: {
+                id: true,
+                nome: true,
+                ano: true,
+                turno: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: {
+        nome: 'asc',
+      },
+    });
+  }
+
 }

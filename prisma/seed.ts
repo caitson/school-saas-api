@@ -16,16 +16,15 @@ const prisma = new PrismaClient({ adapter });
 async function main() {
   console.log('🌱 Iniciando seed...');
 
-  // Criar admin
   const adminPassword = await bcrypt.hash('admin123', 10);
   
   await prisma.usuario.upsert({
-    where: { email: 'admin@escola.com' },
+    where: { email: 'admin@digilab.com' },
     update: {},
     create: {
       nome: 'Admin',
       apelido: 'Admin',
-      email: 'admin@escola.com',
+      email: 'admin@digilab.com',
       senha: adminPassword,
       role: UserRole.admin,
       ativo: true,
@@ -36,12 +35,12 @@ async function main() {
   const professorPassword = await bcrypt.hash('professor123', 10);
   
   await prisma.usuario.upsert({
-    where: { email: 'professor@escola.com' },
+    where: { email: 'professor@digilab.com' },
     update: {},
     create: {
       nome: 'Professor',
       apelido: 'Silva',
-      email: 'professor@escola.com',
+      email: 'professor@digilab.com',
       senha: professorPassword,
       role: UserRole.professor,
       ativo: true,
@@ -52,12 +51,12 @@ async function main() {
   const secretariaPassword = await bcrypt.hash('secretaria123', 10);
   
   await prisma.usuario.upsert({
-    where: { email: 'secretaria@escola.com' },
+    where: { email: 'secretaria@digilab.com' },
     update: {},
     create: {
       nome: 'Secretária',
       apelido: 'Souza',
-      email: 'secretaria@escola.com',
+      email: 'secretaria@digilab.com',
       senha: secretariaPassword,
       role: UserRole.secretaria,
       ativo: true,
@@ -68,12 +67,12 @@ async function main() {
   const rhPassword = await bcrypt.hash('rh123', 10);
   
   await prisma.usuario.upsert({
-    where: { email: 'rh@escola.com' },
+    where: { email: 'rh@digilab.com' },
     update: {},
     create: {
       nome: 'RH Santos',
       apelido: 'Santos',
-      email: 'rh@escola.com',
+      email: 'rh@digilab.com',
       senha: rhPassword,
       role: UserRole.rh,
       ativo: true,
@@ -84,12 +83,12 @@ async function main() {
   const alunoPassword = await bcrypt.hash('aluno123', 10);
   
   await prisma.usuario.upsert({
-    where: { email: 'aluno@escola.com' },
+    where: { email: 'aluno@digilab.com' },
     update: {},
     create: {
       nome: 'Aluno ',
       apelido: 'Teste',
-      email: 'aluno@escola.com',
+      email: 'aluno@digilab.com',
       senha: alunoPassword,
       role: UserRole.aluno,
       ativo: true,
@@ -98,11 +97,11 @@ async function main() {
 
   console.log('✅ Seed executado com sucesso!');
   console.log('📋 Usuários criados:');
-  console.log('  - admin@escola.com (admin)');
-  console.log('  - professor@escola.com (professor)');
-  console.log('  - secretaria@escola.com (secretaria)');
-  console.log('  - rh@escola.com (rh)');
-  console.log('  - aluno@escola.com (aluno)');
+  console.log('  - admin@digilab.com (admin)');
+  console.log('  - professor@digilab.com (professor)');
+  console.log('  - secretaria@digilab.com (secretaria)');
+  console.log('  - rh@digilab.com (rh)');
+  console.log('  - aluno@digilab.com (aluno)');
   console.log('🔑 Senha padrão para todos: admin123');
 }
 

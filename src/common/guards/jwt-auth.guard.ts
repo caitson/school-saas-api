@@ -21,6 +21,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     }
 
     const request = context.switchToHttp().getRequest();
+
     const authHeader = request.headers.authorization;
     
     if (!authHeader) {
