@@ -19,6 +19,7 @@ import { DisciplinasModule } from './modules/disciplinas/disciplinas.module';
 import { ComunicadoModule } from './modules/comunicado/comunicado.module';
 import { FinanceiroModule } from './modules/financeiro/financeiro.module';
 import { RhModule } from './modules/rh/rh.module';
+import { NiveisEnsinoModule } from './modules/niveis-ensino/niveis-ensino.module';
 
 @Module({
   imports: [
@@ -40,7 +41,8 @@ import { RhModule } from './modules/rh/rh.module';
     DisciplinasModule,
     ComunicadoModule,
     FinanceiroModule,
-    RhModule
+    RhModule,
+    NiveisEnsinoModule
   ],
   controllers: [AppController],
   providers: [

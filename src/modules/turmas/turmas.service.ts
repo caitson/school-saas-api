@@ -4,13 +4,12 @@ import { CreateTurmaDto } from './dto/create-turma.dto';
 import { UpdateTurmaDto } from './dto/update-turma.dto';
 import { PrismaService } from 'prisma/prisma.service';
 import { FilterTurmaDto } from './dto/filter-turma.dto';
-import { PaginationUtil } from 'src/common/utils/pagination.util';
 
 @Injectable()
 export class TurmasService {
   private readonly logger = new Logger(TurmasService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
   async create(createTurmaDto: CreateTurmaDto) {
     this.logger.log('📝 Criando nova turma...');
@@ -22,13 +21,14 @@ export class TurmasService {
     if (existingTurma) {
       throw new ConflictException('Já existe uma turma com este código');
     }
-    
+
     const turma = await this.prisma.turma.create({
       data: {
         nome: createTurmaDto.nome,
         codigo: createTurmaDto.codigo,
         ano: createTurmaDto.ano,
         turno: createTurmaDto.turno,
+        nivelEnsinoId: createTurmaDto.nivelEnsinoId,
         capacidade: createTurmaDto.capacidade || 30,
         ativo: createTurmaDto.ativo ?? true,
       },
@@ -90,7 +90,7 @@ export class TurmasService {
   async findAllWhitePaginations(filterDto: FilterTurmaDto) {
     this.logger.log('📋 Listando turmas com paginação...');
 
-    const { nome, codigo, ano, turno, ativo, professorId } = filterDto;
+    const { nome, codigo, ano, turno, ativo, professorId, page = 1, limit = 10, sortBy = 'nome', order = 'asc', search } = filterDto;
 
     const filters: any = {};
 
@@ -108,14 +108,90 @@ export class TurmasService {
       };
     }
 
-    const searchFields = ['nome', 'codigo'];
+    if (search) {
+      filters.OR = [
+        { nome: { contains: search, mode: 'insensitive' } },
+        { codigo: { contains: search, mode: 'insensitive' } },
+      ];
+    }
 
-    return PaginationUtil.paginate(
-      this.prisma.turma,
-      filterDto,
-      filters,
-      searchFields,
-    );
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.prisma.turma.findMany({
+        where: filters,
+        include: {
+          nivelEnsino: {
+            select: {
+              id: true,
+              nome: true,
+              codigo: true,
+            },
+          },
+          matriculas: {
+            where: {
+              ativo: true,
+              statusMatricula: 'ativa',
+            },
+            select: {
+              id: true,
+              alunoId: true,
+            },
+          },
+          planejamentos: {
+            select: {
+              id: true,
+              professor: {
+                select: {
+                  id: true,
+                  nome: true,
+                  apelido: true,
+                  email: true,
+                },
+              },
+              disciplina: {
+                select: {
+                  id: true,
+                  nome: true,
+                  codigo: true,
+                },
+              },
+            },
+          },
+          _count: {
+            select: {
+              matriculas: {
+                where: {
+                  ativo: true,
+                  statusMatricula: 'ativa',
+                },
+              },
+            },
+          },
+        },
+        skip,
+        take: Number(limit),
+        orderBy: {
+          [sortBy]: order,
+        },
+      }),
+      this.prisma.turma.count({ where: filters }),
+    ]);
+
+    const totalPages = Math.ceil(total / limit);
+
+    // ✅ Formatar resposta com informações adicionais
+    return {
+      data: data,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNext: page < totalPages,
+        hasPrevious: page > 1,
+      },
+    };
   }
 
 

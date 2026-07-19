@@ -29,6 +29,11 @@ export class CreateTurmaDto {
   @Max(60)
   capacidade: number;
 
+  @ApiProperty({ example: 1 })
+  @IsNumber()
+  @IsNotEmpty()
+  nivelEnsinoId: number;
+
   @ApiProperty({ required: false, default: true })
   @IsOptional()
   @IsBoolean()

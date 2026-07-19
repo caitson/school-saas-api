@@ -5,14 +5,13 @@ import { UpdateAlunoDto } from './dto/update-aluno.dto';
 import * as bcrypt from 'bcrypt';
 import { UserRole } from '@prisma/client';
 import { PrismaService } from 'prisma/prisma.service';
-import { PaginationUtil } from 'src/common/utils/pagination.util';
 import { FilterAlunoDto } from './dto/filter-aluno.dto';
 
 @Injectable()
 export class AlunosService {
   private readonly logger = new Logger(AlunosService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
   async create(createAlunoDto: CreateAlunoDto) {
     this.logger.log('📝 Criando novo aluno...');
@@ -103,17 +102,19 @@ export class AlunosService {
     });
   }
 
-    async findAllWhitePaginations(filterDto: FilterAlunoDto) {
+  async findAllWithPagination(filterDto: FilterAlunoDto) {
     this.logger.log('📋 Listando alunos com paginação...');
 
-    const { nome, email, genero, statusInscricao, ativo, turmaId } = filterDto;
+    const {
+      nome, email, genero, ativo, turmaId,
+      page = 1, limit = 10, sortBy = 'nome', order = 'asc', search
+    } = filterDto;
 
     const filters: any = {};
 
     if (nome) filters.nome = { contains: nome, mode: 'insensitive' };
     if (email) filters.email = { contains: email, mode: 'insensitive' };
     if (genero) filters.genero = genero;
-    if (statusInscricao) filters.statusInscricao = statusInscricao;
     if (ativo !== undefined) filters.ativo = ativo;
     if (turmaId) {
       filters.matriculas = {
@@ -125,14 +126,148 @@ export class AlunosService {
       };
     }
 
-    const searchFields = ['nome', 'apelido', 'email'];
+    if (search) {
+      filters.OR = [
+        { nome: { contains: search, mode: 'insensitive' } },
+        { apelido: { contains: search, mode: 'insensitive' } },
+        { email: { contains: search, mode: 'insensitive' } },
+      ];
+    }
 
-    return PaginationUtil.paginate(
-      this.prisma.aluno,
-      filterDto,
-      filters,
-      searchFields,
-    );
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.prisma.aluno.findMany({
+        where: filters,
+        include: {
+          usuario: {
+            select: {
+              id: true,
+              nome: true,
+              apelido: true,
+              email: true,
+              role: true,
+              avatar: true,
+              ativo: true,
+            },
+          },
+          matriculas: {
+            where: {
+              ativo: true,
+            },
+            include: {
+              turma: {
+                select: {
+                  id: true,
+                  nome: true,
+                  codigo: true,
+                  ano: true,
+                  turno: true,
+                  nivelEnsino: {
+                    select: {
+                      id: true,
+                      nome: true,
+                    },
+                  },
+                },
+              },
+            },
+            orderBy: {
+              anoLetivo: 'desc',
+            },
+          },
+          notas: {
+            select: {
+              id: true,
+              bimestre: true,
+              valor: true,
+              disciplina: {
+                select: {
+                  id: true,
+                  nome: true,
+                  codigo: true,
+                },
+              },
+            },
+            orderBy: {
+              dataLancamento: 'desc',
+            },
+            take: 5, // últimas 5 notas
+          },
+          faltas: {
+            select: {
+              id: true,
+              data: true,
+              justificada: true,
+              status: true,
+              disciplina: {
+                select: {
+                  id: true,
+                  nome: true,
+                },
+              },
+            },
+            orderBy: {
+              data: 'desc',
+            },
+            take: 5, // últimas 5 faltas
+          },
+          transacaos: {
+            where: {
+              status: { in: ['pago', 'pendente'] },
+            },
+            select: {
+              id: true,
+              valor: true,
+              status: true,
+              data: true,
+              tipo: true,
+              categoria: true,
+            },
+            orderBy: {
+              data: 'desc',
+            },
+            take: 3, // últimas 3 transações
+          },
+          _count: {
+            select: {
+              matriculas: {
+                where: {
+                  ativo: true,
+                  statusMatricula: 'ativa',
+                },
+              },
+              notas: true,
+              faltas: {
+                where: {
+                  justificada: false,
+                },
+              },
+            },
+          },
+        },
+        skip,
+        take: Number(limit),
+        orderBy: {
+          [sortBy]: order,
+        },
+      }),
+      this.prisma.aluno.count({ where: filters }),
+    ]);
+
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      data: data,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNext: page < totalPages,
+        hasPrevious: page > 1,
+      },
+    };
   }
 
   async findAlunosByTurma(
@@ -149,7 +284,6 @@ export class AlunosService {
     const { page, limit, search, ativo } = options;
     const skip = Number((page - 1) * limit);
 
-    // Construir filtros
     const where: any = {
       matriculas: {
         some: {
@@ -454,7 +588,6 @@ export class AlunosService {
       data: { ativo },
     });
 
-    // Atualizar status do usuário também
     if (aluno.usuarioId) {
       await this.prisma.usuario.update({
         where: { id: aluno.usuarioId },

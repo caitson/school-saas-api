@@ -81,14 +81,13 @@ export class ComunicadosService {
     return labels[destinatario] || destinatario;
   }
 
-  // ✅ LISTAR COM PAGINAÇÃO E FILTROS
   async findAll(filterDto: FilterComunicadoDto) {
     this.logger.log('📋 Listando comunicados com paginação...');
 
     const {
       titulo, tipo, remetenteId, destinatario, status, enviado, 
       dataInicio, dataFim, naoLido,
-      page = 1, limit = 10, sortBy = 'data', order = 'desc', search
+      page = 1, limit = 10, sortBy = 'createdAt', order = 'desc', search
     } = filterDto;
 
     const where: any = {};
@@ -217,7 +216,7 @@ export class ComunicadosService {
         },
         visualizacoes: true,
       },
-      orderBy: { data: 'desc' },
+      orderBy: { createdAt: 'desc' },
     });
 
     return comunicados.map(c => this.formatComunicadoResponse(c));
@@ -485,7 +484,6 @@ export class ComunicadosService {
     return { message: 'Comunicado removido com sucesso' };
   }
 
-  // ✅ BUSCAR COMUNICADOS POR DESTINATÁRIO
   async getByDestinatario(destinatario: string) {
     this.logger.log(`📋 Buscando comunicados para ${destinatario}...`);
 
@@ -520,7 +518,7 @@ export class ComunicadosService {
           take: 3,
         },
       },
-      orderBy: { data: 'desc' },
+      orderBy: { createdAt: 'desc' },
     });
 
     return comunicados.map(c => this.formatComunicadoResponse(c));

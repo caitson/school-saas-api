@@ -201,7 +201,7 @@ export class UsersService {
   }
 
   async findOne(id: number) {
-    this.logger.log(`🔍 Buscando usuário ${id}...`);
+   // this.logger.log(`🔍 Buscando usuário ${id}...`);
 
     const user = await this.prisma.usuario.findUnique({
       where: { id },

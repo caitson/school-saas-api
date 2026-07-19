@@ -30,7 +30,7 @@ export class AlunosController {
   @ApiOperation({ summary: 'Listar todos os alunos' })
   @ApiResponse({ status: 200, description: 'Lista de alunos retornada com sucesso' })
   findAll(@Query() filterDto: FilterAlunoDto) {
-    return this.alunosService.findAllWhitePaginations(filterDto);
+    return this.alunosService.findAllWithPagination(filterDto);
   }
 
   @Get(':id')

@@ -4,12 +4,13 @@ import { CreateMatriculaDto } from './dto/create-matricula.dto';
 import { UpdateMatriculaDto } from './dto/update-matricula.dto';
 import { StatusMatricula } from '@prisma/client';
 import { PrismaService } from 'prisma/prisma.service';
+import { FilterMatriculaDto } from './dto/filter-matricula.dto';
 
 @Injectable()
 export class MatriculasService {
   private readonly logger = new Logger(MatriculasService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
   async create(createMatriculaDto: CreateMatriculaDto) {
     this.logger.log('📝 Criando nova matrícula...');
@@ -65,8 +66,9 @@ export class MatriculasService {
         alunoId: createMatriculaDto.alunoId || 0,
         turmaId: createMatriculaDto.turmaId || 0,
         anoLetivo: createMatriculaDto.anoLetivo,
+        valorMatricula: createMatriculaDto.valorMatricula,
         valorMensalidade: createMatriculaDto.valorMensalidade,
-        desconto: createMatriculaDto.desconto,
+        desconto: createMatriculaDto.desconto || 0,
         formaPagamento: createMatriculaDto.formaPagamento,
         statusMatricula: createMatriculaDto.statusMatricula ?? StatusMatricula.pendente,
         observacao: createMatriculaDto.observacao,
@@ -100,7 +102,82 @@ export class MatriculasService {
     return matricula;
   }
 
-  async findAll() {
+  async findAll(filterDto: FilterMatriculaDto) {
+    this.logger.log('📋 Listando matrículas com paginação...');
+
+    const {
+      alunoId, turmaId, anoLetivo, statusMatricula, ativo,
+      page = 1, limit = 10, sortBy = 'dataMatricula', order = 'desc', search
+    } = filterDto;
+
+    const where: any = {};
+
+    if (alunoId) where.alunoId = alunoId;
+    if (turmaId) where.turmaId = turmaId;
+    if (anoLetivo) where.anoLetivo = anoLetivo;
+    if (statusMatricula) where.statusMatricula = statusMatricula;
+    if (ativo !== undefined) where.ativo = ativo;
+
+    if (search) {
+      where.OR = [
+        { aluno: { nome: { contains: search, mode: 'insensitive' } } },
+        { aluno: { apelido: { contains: search, mode: 'insensitive' } } },
+        { numeroMatricula: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.prisma.matricula.findMany({
+        where,
+        include: {
+          aluno: {
+            include: {
+              usuario: {
+                select: {
+                  id: true,
+                  nome: true,
+                  apelido: true,
+                  email: true,
+                },
+              },
+            },
+          },
+          turma: {
+            select: {
+              id: true,
+              nome: true,
+              ano: true,
+              turno: true,
+            },
+          },
+        },
+        skip,
+        take: Number(limit),
+        orderBy: {
+          [sortBy]: order,
+        },
+      }),
+      this.prisma.matricula.count({ where }),
+    ]);
+
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      data,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNext: page < totalPages,
+        hasPrevious: page > 1,
+      },
+    };
+  }
+
+  async findAllWithoutPagination() {
     this.logger.log('📋 Listando todas as matrículas...');
 
     return this.prisma.matricula.findMany({
@@ -364,6 +441,34 @@ export class MatriculasService {
 
     this.logger.log(`✅ Matrícula ${id} removida`);
     return { message: 'Matrícula removida com sucesso' };
+  }
+
+  async getValorMensalidade(turmaId: number, anoLetivo: number): Promise<number> {
+
+    const turma = await this.prisma.turma.findUnique({
+      where: { id: turmaId },
+      include: { nivelEnsino: true },
+    });
+
+    if (!turma) {
+      throw new NotFoundException('Turma não encontrada');
+    }
+
+    const preco = await this.prisma.precoMensalidade.findFirst({
+      where: {
+        nivelEnsinoId: turma.nivelEnsinoId,
+        anoLetivo,
+        ativo: true,
+      },
+    });
+
+    if (!preco) {
+      throw new NotFoundException(
+        `Preço não definido para ${turma.nivelEnsino.nome} no ano ${anoLetivo}`
+      );
+    }
+
+    return Number(preco.valorMensalidade);
   }
 
   private gerarNumeroMatricula(): string {

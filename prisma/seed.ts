@@ -16,8 +16,35 @@ const prisma = new PrismaClient({ adapter });
 async function main() {
   console.log('🌱 Iniciando seed...');
 
+  const jardin = await prisma.nivelEnsino.create({
+    data: {
+      nome: 'Jardim',
+      codigo: 'JARDIM',
+      descricao: 'Educação Infantil (1-4 anos)',
+    },
+  });
+
+  const primaria = await prisma.nivelEnsino.create({
+    data: {
+      nome: 'Primária',
+      codigo: 'PRIMARIA',
+      descricao: 'Ensino Fundamental I (1º ao 5º ano)',
+    },
+  });
+
+  const secundaria = await prisma.nivelEnsino.create({
+    data: {
+      nome: 'Secundária',
+      codigo: 'SECUNDARIA',
+      descricao: 'Ensino Fundamental II (6º ao 9º ano)',
+    },
+  });
+
+  // Criar preços por ano letivo
+
+
   const adminPassword = await bcrypt.hash('admin123', 10);
-  
+
   await prisma.usuario.upsert({
     where: { email: 'admin@digilab.com' },
     update: {},
@@ -33,14 +60,14 @@ async function main() {
 
   // Criar professor
   const professorPassword = await bcrypt.hash('professor123', 10);
-  
+
   await prisma.usuario.upsert({
-    where: { email: 'professor@digilab.com' },
+    where: { email: 'carlos@digilab.com' },
     update: {},
     create: {
-      nome: 'Professor',
+      nome: 'Carlos',
       apelido: 'Silva',
-      email: 'professor@digilab.com',
+      email: 'carlos@digilab.com',
       senha: professorPassword,
       role: UserRole.professor,
       ativo: true,
@@ -49,7 +76,7 @@ async function main() {
 
   // Criar secretaria
   const secretariaPassword = await bcrypt.hash('secretaria123', 10);
-  
+
   await prisma.usuario.upsert({
     where: { email: 'secretaria@digilab.com' },
     update: {},
@@ -65,7 +92,7 @@ async function main() {
 
   // Criar RH
   const rhPassword = await bcrypt.hash('rh123', 10);
-  
+
   await prisma.usuario.upsert({
     where: { email: 'rh@digilab.com' },
     update: {},
@@ -81,7 +108,7 @@ async function main() {
 
   // Criar aluno
   const alunoPassword = await bcrypt.hash('aluno123', 10);
-  
+
   await prisma.usuario.upsert({
     where: { email: 'aluno@digilab.com' },
     update: {},
@@ -93,6 +120,14 @@ async function main() {
       role: UserRole.aluno,
       ativo: true,
     },
+  });
+
+  await prisma.precoMensalidade.createMany({
+    data: [
+      { nivelEnsinoId: jardin.id, anoLetivo: 2026, valorMensalidade: 500, valorMatricula: 25000 },
+      { nivelEnsinoId: primaria.id, anoLetivo: 2026, valorMensalidade: 1000, valorMatricula: 35000  },
+      { nivelEnsinoId: secundaria.id, anoLetivo: 2026, valorMensalidade: 1500, valorMatricula: 45000  },
+    ],
   });
 
   console.log('✅ Seed executado com sucesso!');

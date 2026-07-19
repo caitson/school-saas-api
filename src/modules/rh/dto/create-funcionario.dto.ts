@@ -8,6 +8,11 @@ export class CreateFuncionarioDto {
   @IsNotEmpty({ message: 'Nome é obrigatório' })
   nome: string;
 
+  @ApiProperty({ example: 'Ana Paula Santos' })
+  @IsString()
+  @IsNotEmpty({ message: 'Apelido é obrigatório' })
+  apelido: string;
+
   @ApiProperty({ example: 'ana.santos@escola.com', required: false })
   @IsOptional()
   @IsEmail({}, { message: 'Email inválido' })

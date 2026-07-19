@@ -163,6 +163,7 @@ export class RhService {
     const funcionario = await this.prisma.funcionario.create({
       data: {
         nome: createFuncionarioDto.nome,
+        apelido: createFuncionarioDto.apelido,
         email: createFuncionarioDto.email,
         telefone: createFuncionarioDto.telefone,
         nif: createFuncionarioDto.nif,

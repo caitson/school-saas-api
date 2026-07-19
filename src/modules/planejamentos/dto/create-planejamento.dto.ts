@@ -86,5 +86,5 @@ export class CreatePlanejamentoDto {
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => CronogramaItemDto)
-  cronograma?: CronogramaItemDto[];
+  cronogramaItens?: CronogramaItemDto[];
 }

@@ -9,7 +9,7 @@ import { FilterPlanejamentoDto } from './dto/filter-planejamento.dto';
 export class PlanejamentosService {
   private readonly logger = new Logger(PlanejamentosService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
   async create(createPlanejamentoDto: CreatePlanejamentoDto) {
     this.logger.log('📝 Criando planejamento...');
@@ -17,29 +17,17 @@ export class PlanejamentosService {
     const turma = await this.prisma.turma.findUnique({
       where: { id: createPlanejamentoDto.turmaId },
     });
-
-    if (!turma) {
-      throw new NotFoundException('Turma não encontrada');
-    }
+    if (!turma) throw new NotFoundException('Turma não encontrada');
 
     const disciplina = await this.prisma.disciplina.findUnique({
       where: { id: createPlanejamentoDto.disciplinaId },
     });
-
-    if (!disciplina) {
-      throw new NotFoundException('Disciplina não encontrada');
-    }
+    if (!disciplina) throw new NotFoundException('Disciplina não encontrada');
 
     const professor = await this.prisma.usuario.findUnique({
-      where: {
-        id: createPlanejamentoDto.professorId,
-        role: UserRole.professor,
-      },
+      where: { id: createPlanejamentoDto.professorId, role: UserRole.professor },
     });
-
-    if (!professor) {
-      throw new NotFoundException('Professor não encontrado ou não tem role de professor');
-    }
+    if (!professor) throw new NotFoundException('Professor não encontrado');
 
     const existing = await this.prisma.planejamento.findFirst({
       where: {
@@ -50,65 +38,72 @@ export class PlanejamentosService {
         anoLetivo: createPlanejamentoDto.anoLetivo,
       },
     });
+    if (existing) throw new ConflictException('Já existe um planejamento para esta combinação');
 
-    if (existing) {
-      throw new ConflictException('Já existe um planejamento para esta combinação');
-    }
+    // Transação para criar planejamento + cronogramaItens
+    const planejamento = await this.prisma.$transaction(async (prisma) => {
+      const novoPlanejamento = await prisma.planejamento.create({
+        data: {
+          turmaId: createPlanejamentoDto.turmaId,
+          disciplinaId: createPlanejamentoDto.disciplinaId,
+          professorId: createPlanejamentoDto.professorId,
+          bimestre: createPlanejamentoDto.bimestre,
+          anoLetivo: createPlanejamentoDto.anoLetivo,
+          cargaHorariaSemanal: createPlanejamentoDto.cargaHorariaSemanal,
+          objetivos: createPlanejamentoDto.objetivos,
+          conteudos: createPlanejamentoDto.conteudos || [],
+          metodologia: createPlanejamentoDto.metodologia,
+          recursos: createPlanejamentoDto.recursos || [],
+          avaliacao: createPlanejamentoDto.avaliacao,
+          status: createPlanejamentoDto.status || StatusPlanejamento.rascunho,
+          dataInicio: createPlanejamentoDto.dataInicio ? new Date(createPlanejamentoDto.dataInicio) : null,
+          dataFim: createPlanejamentoDto.dataFim ? new Date(createPlanejamentoDto.dataFim) : null,
+          observacao: createPlanejamentoDto.observacao,
+        },
+      });
 
-    const planejamento = await this.prisma.planejamento.create({
-      data: {
-        turmaId: createPlanejamentoDto.turmaId,
-        disciplinaId: createPlanejamentoDto.disciplinaId,
-        professorId: createPlanejamentoDto.professorId,
-        bimestre: createPlanejamentoDto.bimestre,
-        anoLetivo: createPlanejamentoDto.anoLetivo,
-        cargaHorariaSemanal: createPlanejamentoDto.cargaHorariaSemanal,
-        objetivos: createPlanejamentoDto.objetivos,
-        conteudos: createPlanejamentoDto.conteudos || [],
-        metodologia: createPlanejamentoDto.metodologia,
-        recursos: createPlanejamentoDto.recursos || [],
-        avaliacao: createPlanejamentoDto.avaliacao,
-        status: createPlanejamentoDto.status || StatusPlanejamento.rascunho,
-        dataInicio: createPlanejamentoDto.dataInicio ? new Date(createPlanejamentoDto.dataInicio) : null,
-        dataFim: createPlanejamentoDto.dataFim ? new Date(createPlanejamentoDto.dataFim) : null,
-        observacao: createPlanejamentoDto.observacao,
-      },
-      include: {
-        turma: {
-          select: {
-            id: true,
-            nome: true,
-            ano: true,
-            turno: true,
-          },
+      // Criar cronogramaItens se fornecidos
+      if (createPlanejamentoDto.cronogramaItens && createPlanejamentoDto.cronogramaItens.length > 0) {
+        await prisma.cronogramaItem.createMany({
+          data: createPlanejamentoDto.cronogramaItens.map((item) => ({
+            planejamentoId: novoPlanejamento.id,
+            semana: item.semana,
+            dataInicio: new Date(item.dataInicio),
+            dataFim: new Date(item.dataFim),
+            tema: item.tema,
+            conteudo: item.conteudo,
+            cargaHoraria: item.cargaHoraria,
+            atividades: item.atividades || [],
+            recursos: item.recursos || [],
+            concluido: item.concluido || false,
+          })),
+        });
+      }
+
+      return prisma.planejamento.findUnique({
+        where: { id: novoPlanejamento.id },
+        include: {
+          turma: { select: { id: true, nome: true, ano: true, turno: true } },
+          disciplina: true,
+          professor: { select: { id: true, nome: true, apelido: true, email: true } },
+          cronogramaItens: { orderBy: { semana: 'asc' } },
         },
-        disciplina: true,
-        professor: {
-          select: {
-            id: true,
-            nome: true,
-            apelido: true,
-            email: true,
-          },
-        },
-      },
+      });
     });
 
-    this.logger.log(`✅ Planejamento criado: ${planejamento.id}`);
+    this.logger.log(`✅ Planejamento criado: ${planejamento!.id}`);
     return planejamento;
   }
 
-async findAll(filterDto: FilterPlanejamentoDto) {
+  async findAll(filterDto: FilterPlanejamentoDto) {
     this.logger.log('📋 Listando planejamentos com paginação...');
 
-    const { 
+    const {
       turmaId, disciplinaId, professorId, bimestre, anoLetivo, status,
       page = 1, limit = 10, sortBy = 'createdAt', order = 'desc', search
     } = filterDto;
 
-    // Construir filtros
     const where: any = {};
-
     if (turmaId) where.turmaId = turmaId;
     if (disciplinaId) where.disciplinaId = disciplinaId;
     if (professorId) where.professorId = professorId;
@@ -131,64 +126,24 @@ async findAll(filterDto: FilterPlanejamentoDto) {
       this.prisma.planejamento.findMany({
         where,
         include: {
-          turma: {
-            select: {
-              id: true,
-              nome: true,
-              codigo: true,
-              ano: true,
-              turno: true,
-              capacidade: true,
-            },
-          },
-          disciplina: {
-            select: {
-              id: true,
-              nome: true,
-              codigo: true,
-              descricao: true,
-              cargaHoraria: true,
-            },
-          },
-          professor: {
-            select: {
-              id: true,
-              nome: true,
-              apelido: true,
-              email: true,
-              role: true,
-            },
-          },
-          planosAula: {
-            select: {
-              id: true,
-              titulo: true,
-              data: true,
-            },
-            orderBy: {
-              data: 'asc',
-            },
-          },
-          _count: {
-            select: {
-              planosAula: true,
-            },
-          },
+          turma: { select: { id: true, nome: true, codigo: true, ano: true, turno: true, capacidade: true } },
+          disciplina: { select: { id: true, nome: true, codigo: true, descricao: true, cargaHoraria: true } },
+          professor: { select: { id: true, nome: true, apelido: true, email: true, role: true } },
+          planosAula: { select: { id: true, titulo: true, data: true }, orderBy: { data: 'asc' } },
+          cronogramaItens: { orderBy: { semana: 'asc' } },
+          _count: { select: { planosAula: true } },
         },
         skip,
         take: Number(limit),
-        orderBy: {
-          [sortBy]: order,
-        },
+        orderBy: { [sortBy]: order },
       }),
       this.prisma.planejamento.count({ where }),
     ]);
 
     const totalPages = Math.ceil(total / limit);
 
-    // ✅ Formatar resposta
     return {
-      data: data,
+      data,
       meta: {
         page,
         limit,
@@ -205,35 +160,13 @@ async findAll(filterDto: FilterPlanejamentoDto) {
 
     return this.prisma.planejamento.findMany({
       include: {
-        turma: {
-          select: {
-            id: true,
-            nome: true,
-            ano: true,
-            turno: true,
-          },
-        },
+        turma: { select: { id: true, nome: true, ano: true, turno: true } },
         disciplina: true,
-        professor: {
-          select: {
-            id: true,
-            nome: true,
-            apelido: true,
-            email: true,
-          },
-        },
-        planosAula: {
-          select: {
-            id: true,
-            titulo: true,
-            data: true,
-          },
-        },
+        professor: { select: { id: true, nome: true, apelido: true, email: true } },
+        planosAula: { select: { id: true, titulo: true, data: true } },
+        cronogramaItens: { orderBy: { semana: 'asc' } }, // ✅ NOVO
       },
-      orderBy: [
-        { anoLetivo: 'desc' },
-        { bimestre: 'asc' },
-      ],
+      orderBy: [{ anoLetivo: 'desc' }, { bimestre: 'asc' }],
     });
   }
 
@@ -246,90 +179,85 @@ async findAll(filterDto: FilterPlanejamentoDto) {
         turma: {
           include: {
             matriculas: {
-              where: {
-                ativo: true,
-                statusMatricula: 'ativa',
-              },
-              include: {
-                aluno: {
-                  include: {
-                    usuario: true,
-                  },
-                },
-              },
+              where: { ativo: true, statusMatricula: 'ativa' },
+              include: { aluno: { include: { usuario: true } } },
             },
           },
         },
         disciplina: true,
-        professor: {
-          select: {
-            id: true,
-            nome: true,
-            apelido: true,
-            email: true,
-          },
-        },
-        planosAula: {
-          orderBy: { data: 'asc' },
-        },
+        professor: { select: { id: true, nome: true, apelido: true, email: true } },
+        planosAula: { orderBy: { data: 'asc' } },
+        cronogramaItens: { orderBy: { semana: 'asc' } }, 
       },
     });
 
-    if (!planejamento) {
-      throw new NotFoundException('Planejamento não encontrado');
-    }
-
+    if (!planejamento) throw new NotFoundException('Planejamento não encontrado');
     return planejamento;
   }
 
   async update(id: number, updatePlanejamentoDto: UpdatePlanejamentoDto) {
-    this.logger.log(`🔄 Atualizando planejamento ${id} ...`);
+    this.logger.log(`🔄 Atualizando planejamento ${id}...`);
 
-    const planejamento = await this.prisma.planejamento.findUnique({
-      where: { id },
-    });
-
-    console.log("planejamento ::: ",planejamento)
-
-    if (!planejamento) {
-      throw new NotFoundException('Planejamento não encontrado');
-    }
+    const planejamento = await this.prisma.planejamento.findUnique({ where: { id } });
+    if (!planejamento) throw new NotFoundException('Planejamento não encontrado');
 
     if (planejamento.status === StatusPlanejamento.publicado ||
-        planejamento.status === StatusPlanejamento.aprovado) {
+      planejamento.status === StatusPlanejamento.aprovado) {
       throw new BadRequestException('Planejamento já está publicado/aprovado. Não pode ser editado.');
     }
 
     const data: any = { ...updatePlanejamentoDto };
+    delete data.cronogramaItens; // será tratado separadamente
 
     if (updatePlanejamentoDto.dataInicio) {
       data.dataInicio = new Date(updatePlanejamentoDto.dataInicio);
     }
-
     if (updatePlanejamentoDto.dataFim) {
       data.dataFim = new Date(updatePlanejamentoDto.dataFim);
     }
 
-    const updated = await this.prisma.planejamento.update({
-      where: { id },
-      data,
-      include: {
-        turma: {
-          select: {
-            id: true,
-            nome: true,
-            ano: true,
-          },
+    const updated = await this.prisma.$transaction(async (prisma) => {
+      // Atualizar planejamento
+       await prisma.planejamento.update({
+        where: { id },
+        data,
+        include: {
+          turma: { select: { id: true, nome: true, ano: true } },
+          disciplina: true,
+          professor: { select: { id: true, nome: true, apelido: true } },
         },
-        disciplina: true,
-        professor: {
-          select: {
-            id: true,
-            nome: true,
-            apelido: true,
-          },
+      });
+
+      if (updatePlanejamentoDto.cronogramaItens !== undefined) {
+        await prisma.cronogramaItem.deleteMany({ where: { planejamentoId: id } });
+
+        if (updatePlanejamentoDto.cronogramaItens.length > 0) {
+          await prisma.cronogramaItem.createMany({
+            data: updatePlanejamentoDto.cronogramaItens.map((item) => ({
+              planejamentoId: id,
+              semana: item.semana,
+              dataInicio: new Date(item.dataInicio),
+              dataFim: new Date(item.dataFim),
+              tema: item.tema,
+              conteudo: item.conteudo,
+              cargaHoraria: item.cargaHoraria,
+              atividades: item.atividades || [],
+              recursos: item.recursos || [],
+              concluido: item.concluido || false,
+            })),
+          });
+        }
+      }
+
+      return prisma.planejamento.findUnique({
+        where: { id },
+        include: {
+          turma: { select: { id: true, nome: true, ano: true } },
+          disciplina: true,
+          professor: { select: { id: true, nome: true, apelido: true } },
+          cronogramaItens: { orderBy: { semana: 'asc' } },
         },
-      },
+      });
     });
 
     this.logger.log(`✅ Planejamento ${id} atualizado`);
@@ -339,22 +267,13 @@ async findAll(filterDto: FilterPlanejamentoDto) {
   async changeStatus(id: number, status: StatusPlanejamento) {
     this.logger.log(`🔄 Alterando status do planejamento ${id} para ${status}...`);
 
-    const planejamento = await this.prisma.planejamento.findUnique({
-      where: { id },
-    });
-
-    if (!planejamento) {
-      throw new NotFoundException('Planejamento não encontrado');
-    }
+    const planejamento = await this.prisma.planejamento.findUnique({ where: { id } });
+    if (!planejamento) throw new NotFoundException('Planejamento não encontrado');
 
     const updated = await this.prisma.planejamento.update({
       where: { id },
       data: { status },
-      include: {
-        turma: true,
-        disciplina: true,
-        professor: true,
-      },
+      include: { turma: true, disciplina: true, professor: true },
     });
 
     this.logger.log(`✅ Status do planejamento ${id} alterado`);
@@ -366,17 +285,13 @@ async findAll(filterDto: FilterPlanejamentoDto) {
 
     const planejamento = await this.prisma.planejamento.findUnique({
       where: { id },
-      include: {
-        planosAula: true,
-      },
+      include: { planosAula: true, cronogramaItens: true },
     });
 
-    if (!planejamento) {
-      throw new NotFoundException('Planejamento não encontrado');
-    }
+    if (!planejamento) throw new NotFoundException('Planejamento não encontrado');
 
     if (planejamento.status === StatusPlanejamento.publicado ||
-        planejamento.status === StatusPlanejamento.aprovado) {
+      planejamento.status === StatusPlanejamento.aprovado) {
       throw new BadRequestException('Planejamento publicado não pode ser removido');
     }
 
@@ -384,9 +299,7 @@ async findAll(filterDto: FilterPlanejamentoDto) {
       throw new ConflictException('Planejamento possui planos de aula. Remova-os primeiro.');
     }
 
-    await this.prisma.planejamento.delete({
-      where: { id },
-    });
+    await this.prisma.planejamento.delete({ where: { id } });
 
     this.logger.log(`✅ Planejamento ${id} removido`);
     return { message: 'Planejamento removido com sucesso' };
@@ -399,17 +312,10 @@ async findAll(filterDto: FilterPlanejamentoDto) {
       where: { turmaId },
       include: {
         disciplina: true,
-        professor: {
-          select: {
-            id: true,
-            nome: true,
-            apelido: true,
-          },
-        },
+        professor: { select: { id: true, nome: true, apelido: true } },
+        cronogramaItens: { orderBy: { semana: 'asc' } },
       },
-      orderBy: [
-        { bimestre: 'asc' },
-      ],
+      orderBy: [{ bimestre: 'asc' }],
     });
   }
 
@@ -419,19 +325,11 @@ async findAll(filterDto: FilterPlanejamentoDto) {
     return this.prisma.planejamento.findMany({
       where: { professorId },
       include: {
-        turma: {
-          select: {
-            id: true,
-            nome: true,
-            ano: true,
-          },
-        },
+        turma: { select: { id: true, nome: true, ano: true } },
         disciplina: true,
+        cronogramaItens: { orderBy: { semana: 'asc' } }, // ✅ NOVO
       },
-      orderBy: [
-        { anoLetivo: 'desc' },
-        { bimestre: 'asc' },
-      ],
+      orderBy: [{ anoLetivo: 'desc' }, { bimestre: 'asc' }],
     });
   }
 }
