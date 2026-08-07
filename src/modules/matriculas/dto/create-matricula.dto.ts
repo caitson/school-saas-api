@@ -1,25 +1,31 @@
 import { IsString, IsNotEmpty, IsNumber, IsOptional, IsEnum, Min } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { StatusMatricula } from '@prisma/client';
+import { Transform } from 'class-transformer';
 
 export class CreateMatriculaDto {
   @ApiProperty({ example: 'cm...' })
-  @IsString()
+  @IsNumber()
   @IsNotEmpty()
-  alunoId: string;
+  alunoId?: number;
 
   @ApiProperty({ example: 'cm...' })
-  @IsString()
+  @IsNumber()
   @IsNotEmpty()
-  turmaId: string;
+  turmaId?: number;
 
   @ApiProperty({ example: 2026 })
   @IsNumber()
   @IsNotEmpty()
   anoLetivo: number;
 
+  @ApiProperty({ example: 200.00 })
+  @Transform(({ value }) => Number(value))
+  @Min(0)
+  valorMatricula: number;
+
   @ApiProperty({ example: 500.00 })
-  @IsNumber()
+  @Transform(({ value }) => Number(value))
   @Min(0)
   valorMensalidade: number;
 

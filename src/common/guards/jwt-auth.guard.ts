@@ -21,6 +21,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     }
 
     const request = context.switchToHttp().getRequest();
+
     const authHeader = request.headers.authorization;
     
     if (!authHeader) {
@@ -32,7 +33,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
 
   handleRequest(err: any, user: any) {
     // console.log('🔐 Resultado da validação:');
-    console.log('  - err:', err);
+    // console.log('  - err:', err);
     // console.log('  - user:', user);
     // console.log('  - info:', info);
 

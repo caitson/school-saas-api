@@ -9,9 +9,10 @@ import {
   UseGuards,
   ParseIntPipe,
   Put,
+  Query,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
-import { ApiBearerAuth, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse } from '@nestjs/swagger';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { ApiTags } from '@nestjs/swagger';
@@ -19,7 +20,7 @@ import { Roles } from 'src/common/decorators/roles.decorator';
 import { RolesGuard } from 'src/common/guards/roles.guard';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { UserRole } from '@prisma/client';
-import { Public } from 'src/common/decorators/public.decorator';
+import { FilterUserDto } from './dto/filter-user.dto';
 
 @ApiTags('users')
 @Controller('users')
@@ -27,13 +28,6 @@ import { Public } from 'src/common/decorators/public.decorator';
 @ApiBearerAuth()
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
-
-  @Public()
-  @Get('/ping')
-  @ApiOperation({ summary: 'Verificar disponibilidade do serviço!' })
-  ping() {
-    return this.usersService.sendPing();
-  }
 
   @Post()
   @Roles('admin')
@@ -47,8 +41,16 @@ export class UsersController {
   @Get()
   @Roles(UserRole.admin, UserRole.secretaria)
   @ApiOperation({ summary: 'Listar todos os usuários' })
-  findAll() {
-    return this.usersService.findAll();
+  findAll(@Query() filterDto: FilterUserDto) {
+    return this.usersService.findAll(filterDto);
+  }
+
+   @Get('all')
+  @Roles(UserRole.admin, UserRole.secretaria)
+  @ApiOperation({ summary: 'Listar todos os usuários (sem paginação)' })
+  @ApiQuery({ name: 'role', required: false, enum: UserRole, description: 'Filtrar por role' })
+  findAllWithoutPagination(@Query('role') role?: string) {
+    return this.usersService.findAllWithoutPagination(role);
   }
 
   @Get(':id')
