@@ -58,7 +58,6 @@ export class MatriculasService {
       throw new ConflictException('Aluno já está matriculado nesta turma neste ano letivo');
     }
 
-    // Gerar número de matrícula
     const numeroMatricula = this.gerarNumeroMatricula();
 
     const matricula = await this.prisma.matricula.create({
@@ -99,6 +98,9 @@ export class MatriculasService {
     });
 
     this.logger.log(`✅ Matrícula criada: ${matricula.id}`);
+
+    await this.gerarFaturas(matricula.id, matricula.anoLetivo, Number(matricula.valorMensalidade));
+
     return matricula;
   }
 
@@ -475,5 +477,21 @@ export class MatriculasService {
     const ano = new Date().getFullYear();
     const random = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
     return `MAT-${ano}-${random}`;
+  }
+
+  private async gerarFaturas(matriculaId: number, anoLetivo: number, valorMensal: number) {
+    const faturas: Array<{ matriculaId: number; competencia: Date; vencimento: Date; valorOriginal: number; valorFinal: number }> = [];
+    for (let mes = 1; mes <= 12; mes++) {
+      const competencia = new Date(anoLetivo, mes - 1, 1);
+      const vencimento = new Date(anoLetivo, mes - 1, 10);
+      faturas.push({
+        matriculaId,
+        competencia,
+        vencimento,
+        valorOriginal: valorMensal,
+        valorFinal: valorMensal, // sem desconto inicial
+      });
+    }
+    await this.prisma.fatura.createMany({ data: faturas });
   }
 }

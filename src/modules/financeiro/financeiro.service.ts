@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, BadRequestException, Logger } from '@nes
 import { CreateTransacaoDto } from './dto/create-transacao.dto';
 import { UpdateTransacaoDto } from './dto/update-transacao.dto';
 import { FilterTransacaoDto } from './dto/filter-transacao.dto';
-import { StatusTransacao } from '@prisma/client';
+import { StatusTransacao, TipoDesconto } from '@prisma/client';
 import { PrismaService } from 'prisma/prisma.service';
 
 @Injectable()
@@ -502,4 +502,78 @@ export class FinanceiroService {
       saldo: totalPendente - totalPago,
     };
   }
+
+  async registrarPagamento(createTransacaoDto: CreateTransacaoDto) {
+  const transacao = await this.create(createTransacaoDto);
+
+  // 2. Se tiver faturaId, atualiza a fatura
+  if (createTransacaoDto.faturaId) {
+    await this.atualizarFaturaAposPagamento(
+      createTransacaoDto.faturaId,
+      createTransacaoDto.valor
+    );
+  }
+
+  return transacao;
+}
+
+private async atualizarFaturaAposPagamento(faturaId: number, valorPago: number) {
+  const fatura = await this.prisma.fatura.findUnique({
+    where: { id: faturaId },
+  });
+  if (!fatura) throw new NotFoundException('Fatura não encontrada');
+
+  const novoValorPago = Number(fatura.valorPago) + Number(valorPago);
+  const status = novoValorPago >= Number(fatura.valorFinal) ? 'pago' : 'parcial';
+
+  await this.prisma.fatura.update({
+    where: { id: faturaId },
+    data: {
+      valorPago: novoValorPago,
+      status,
+    },
+  });
+}
+
+async aplicarDesconto(faturaId: number, tipo: TipoDesconto, valor: number) {
+  const fatura = await this.prisma.fatura.findUnique({
+    where: { id: faturaId },
+  });
+  if (!fatura) throw new NotFoundException('Fatura não encontrada');
+
+  let desconto = 0;
+  if (tipo === 'percentual') {
+    desconto = (Number(fatura.valorOriginal) * valor) / 100;
+  } else {
+    desconto = valor;
+  }
+
+  const valorFinal = Number(fatura.valorOriginal) - desconto;
+
+  return this.prisma.fatura.update({
+    where: { id: faturaId },
+    data: {
+      descontoTipo: tipo,
+      descontoValor: desconto,
+      valorFinal,
+    },
+  });
+}
+
+async adicionarItem(matriculaId: number, nome: string, valor: number, quantidade: number = 1) {
+  const matricula = await this.prisma.matricula.findUnique({
+    where: { id: matriculaId },
+  });
+  if (!matricula) throw new NotFoundException('Matrícula não encontrada');
+
+  return this.prisma.itemMatricula.create({
+    data: {
+      matriculaId,
+      nome,
+      valor,
+      quantidade,
+      valorTotal: valor * quantidade,
+    },
+  });
+}
 }

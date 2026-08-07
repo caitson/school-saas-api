@@ -57,13 +57,13 @@ export class CreateUserDto {
     @IsBoolean()
     ativo?: boolean;
 
-    @ApiProperty({
-        required: false,
-        example: 1,
-        description: 'ID da turma (apenas para alunos)',
-    })
-    @IsOptional()
-    turmaId?: number;
+    // @ApiProperty({
+    //     required: false,
+    //     example: 1,
+    //     description: 'ID da turma (apenas para alunos)',
+    // })
+    // @IsOptional()
+    // turmaId?: number;
 }
 
 

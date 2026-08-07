@@ -68,4 +68,9 @@ export class CreateTransacaoDto {
   @IsOptional()
   @IsString()
   comprovante?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsNumber()
+  faturaId?: number;;
 }

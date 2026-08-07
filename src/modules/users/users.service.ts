@@ -1,10 +1,10 @@
-// src/modules/users/users.service.ts
-import { Injectable, ConflictException, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, ConflictException, NotFoundException, BadRequestException, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from 'prisma/prisma.service';
 import { FilterUserDto } from './dto/filter-user.dto';
+import { PrismaClientKnownRequestError } from '@prisma/client/runtime/client';
 
 @Injectable()
 export class UsersService {
@@ -201,51 +201,58 @@ export class UsersService {
   }
 
   async findOne(id: number) {
-   // this.logger.log(`🔍 Buscando usuário ${id}...`);
-
-    const user = await this.prisma.usuario.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        nome: true,
-        apelido: true,
-        email: true,
-        role: true,
-        avatar: true,
-        ativo: true,
-        createdAt: true,
-        updatedAt: true,
-        aluno: {
-          select: {
-            id: true,
-            nome: true,
-            apelido: true,
-            email: true,
-            telefone: true,
-            endereco: true,
+    
+    try {
+      const user = await this.prisma.usuario.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          nome: true,
+          apelido: true,
+          email: true,
+          role: true,
+          avatar: true,
+          ativo: true,
+          createdAt: true,
+          updatedAt: true,
+          aluno: {
+            select: {
+              id: true,
+              nome: true,
+              apelido: true,
+              email: true,
+              telefone: true,
+              endereco: true,
+            },
           },
-        },
-        planejamentos: {
-          select: {
-            id: true,
-            disciplina: true,
-            turma: {
-              select: {
-                id: true,
-                nome: true,
-                ano: true,
+          planejamentos: {
+            select: {
+              id: true,
+              disciplina: true,
+              turma: {
+                select: {
+                  id: true,
+                  nome: true,
+                  ano: true,
+                },
               },
             },
           },
         },
-      },
-    });
+      });
 
-    if (!user) {
-      throw new NotFoundException('Usuário não encontrado');
+      if (!user) {
+        throw new NotFoundException('Usuário não encontrado');
+      }
+
+      return user;
+    } catch (error) {
+      if (error instanceof PrismaClientKnownRequestError && error.code === 'ECONNREFUSED') {
+        this.logger.error('Banco de dados indisponível', error);
+        throw new ServiceUnavailableException('O banco de dados está temporariamente indisponível');
+      }
+      throw error;
     }
-
-    return user;
   }
 
   async findByEmail(email: string) {

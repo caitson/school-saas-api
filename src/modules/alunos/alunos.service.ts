@@ -1,11 +1,12 @@
 // src/modules/alunos/alunos.service.ts
-import { Injectable, ConflictException, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, ConflictException, NotFoundException, BadRequestException, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { CreateAlunoDto } from './dto/create-aluno.dto';
 import { UpdateAlunoDto } from './dto/update-aluno.dto';
 import * as bcrypt from 'bcrypt';
 import { UserRole } from '@prisma/client';
 import { PrismaService } from 'prisma/prisma.service';
 import { FilterAlunoDto } from './dto/filter-aluno.dto';
+import { PrismaClientKnownRequestError } from '@prisma/client/runtime/client';
 
 @Injectable()
 export class AlunosService {
@@ -135,7 +136,7 @@ export class AlunosService {
     }
 
     const skip = (page - 1) * limit;
-
+  try {
     const [data, total] = await Promise.all([
       this.prisma.aluno.findMany({
         where: filters,
@@ -268,6 +269,13 @@ export class AlunosService {
         hasPrevious: page > 1,
       },
     };
+    } catch (error) {
+    if (error instanceof PrismaClientKnownRequestError && error.code === 'ECONNREFUSED') {
+      this.logger.error('Banco de dados indisponível', error);
+      throw new ServiceUnavailableException('O banco de dados está temporariamente indisponível');
+    }
+    throw error;
+  }
   }
 
   async findAlunosByTurma(

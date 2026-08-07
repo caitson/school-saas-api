@@ -71,6 +71,19 @@ enum StatusFalta {
   abonada
 }
 
+enum StatusFatura {
+  pendente
+  parcial
+  pago
+  vencido
+  cancelado
+}
+
+enum TipoDesconto {
+  percentual
+  fixo
+}
+
 enum CargoFuncionario {
   professor
   coordenador
@@ -251,10 +264,14 @@ model Matricula {
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
 
+  faturas Fatura[]
+  itemMatriculas ItemMatricula[]
+
   @@unique([alunoId, turmaId, anoLetivo])
   @@index([alunoId])
   @@index([turmaId])
   @@map("matriculas")
+  transacaos Transacao[]
 }
 
 model NivelEnsino {
@@ -487,6 +504,11 @@ model Transacao {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  faturaId          Int? 
+  fatura            Fatura? @relation(fields: [faturaId], references: [id])
+  matriculaId       Int?  
+  matricula         Matricula? @relation(fields: [matriculaId], references: [id])
+
   @@index([tipo])
   @@index([categoria])
   @@index([status])
@@ -494,6 +516,45 @@ model Transacao {
   @@index([alunoId])
   @@index([turmaId])
   @@map("transacoes")
+}
+
+model Fatura {
+  id                Int            @id @default(autoincrement())
+  matriculaId       Int
+  matricula         Matricula      @relation(fields: [matriculaId], references: [id])
+  competencia       DateTime       // mês/ano de referência (ex: 2026-07-01)
+  vencimento        DateTime
+  valorOriginal     Decimal        @db.Decimal(10, 2)
+  descontoTipo      TipoDesconto?
+  descontoValor     Decimal?       @db.Decimal(10, 2)
+  valorFinal        Decimal        @db.Decimal(10, 2) // valorOriginal - desconto
+  valorPago         Decimal        @db.Decimal(10, 2) @default(0)
+  status            StatusFatura   @default(pendente)
+  observacao        String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  transacoes        Transacao[]
+
+  @@index([matriculaId])
+  @@index([status])
+  @@index([vencimento])
+  @@map("faturas")
+}
+
+model ItemMatricula {
+  id                Int            @id @default(autoincrement())
+  matriculaId       Int
+  matricula         Matricula      @relation(fields: [matriculaId], references: [id])
+  nome              String         // "Uniforme", "Material Escolar", "Seguro"
+  descricao         String?
+  valor             Decimal        @db.Decimal(10, 2)
+  quantidade        Int            @default(1)
+  valorTotal        Decimal        @db.Decimal(10, 2) // valor * quantidade
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  @@map("itens_matricula")
 }
 
 model Comunicado {

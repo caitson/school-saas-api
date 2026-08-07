@@ -40,9 +40,6 @@ async function main() {
     },
   });
 
-  // Criar preços por ano letivo
-
-
   const adminPassword = await bcrypt.hash('admin123', 10);
 
   await prisma.usuario.upsert({
