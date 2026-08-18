@@ -1,7 +1,7 @@
 import { IsString, IsNotEmpty, IsOptional, IsBoolean} from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
-export class CreateNiveislEnsinoDto {
+export class CreateNiveisDto {
   @ApiProperty({ example: 'Jardim' })
   @IsString()
   @IsNotEmpty()

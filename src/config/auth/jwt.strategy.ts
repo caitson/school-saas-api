@@ -42,7 +42,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     } catch (error) {
       console.log('❌ Erro na validação:', error);
-      throw error;
+      throw new UnauthorizedException('Token inválido ou usuário não encontrado');
     }
 
   }

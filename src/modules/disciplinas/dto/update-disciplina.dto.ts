@@ -1,6 +1,6 @@
 import { PartialType } from '@nestjs/mapped-types';
 import { CreateDisciplinaDto } from './create-disciplina.dto';
-import { IsOptional, IsString, IsBoolean, IsNumber, Min } from 'class-validator';
+import { IsOptional, IsString, IsBoolean } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class UpdateDisciplinaDto extends PartialType(CreateDisciplinaDto) {
@@ -19,11 +19,11 @@ export class UpdateDisciplinaDto extends PartialType(CreateDisciplinaDto) {
   @IsString()
   descricao?: string;
 
-  @ApiProperty({ required: false })
-  @IsOptional()
-  @IsNumber()
-  @Min(1)
-  cargaHoraria?: number;
+  // @ApiProperty({ required: false })
+  // @IsOptional()
+  // @IsNumber()
+  // @Min(1)
+  // cargaHoraria?: number;
 
   @ApiProperty({ required: false })
   @IsOptional()

@@ -24,31 +24,31 @@ export class MatriculasService {
     }
 
     // Verificar se a turma existe e tem capacidade
-    const turma = await this.prisma.turma.findUnique({
-      where: { id: createMatriculaDto.turmaId },
+    const curso = await this.prisma.curso.findUnique({
+      where: { id: createMatriculaDto.cursoId },
       include: {
-        matriculas: {
-          where: {
-            ativo: true,
-            statusMatricula: 'ativa',
-          },
-        },
+        // matriculas: {
+        //   where: {
+        //     ativo: true,
+        //     statusMatricula: 'ativa',
+        //   },
+        // },
       },
     });
 
-    if (!turma) {
+    if (!curso) {
       throw new NotFoundException('Turma não encontrada');
     }
 
-    const alunosMatriculados = turma.matriculas.length;
-    if (alunosMatriculados >= turma.capacidade) {
-      throw new BadRequestException('Turma está lotada');
-    }
+    // const alunosMatriculados = turma.matriculas.length;
+    // if (alunosMatriculados >= turma.capacidade) {
+    //   throw new BadRequestException('Turma está lotada');
+    // }
 
     const existingMatricula = await this.prisma.matricula.findFirst({
       where: {
         alunoId: createMatriculaDto.alunoId,
-        turmaId: createMatriculaDto.turmaId,
+        cursoId: createMatriculaDto.cursoId,
         anoLetivo: createMatriculaDto.anoLetivo,
         ativo: true,
       },
@@ -63,7 +63,7 @@ export class MatriculasService {
     const matricula = await this.prisma.matricula.create({
       data: {
         alunoId: createMatriculaDto.alunoId || 0,
-        turmaId: createMatriculaDto.turmaId || 0,
+        cursoId: createMatriculaDto.cursoId || 0,
         anoLetivo: createMatriculaDto.anoLetivo,
         valorMatricula: createMatriculaDto.valorMatricula,
         valorMensalidade: createMatriculaDto.valorMensalidade,
@@ -86,12 +86,12 @@ export class MatriculasService {
             },
           },
         },
-        turma: {
+        curso: {
           select: {
             id: true,
             nome: true,
-            ano: true,
-            turno: true,
+            // ano: true,
+            // turno: true,
           },
         },
       },
@@ -260,7 +260,7 @@ export class MatriculasService {
         ativo: true,
       },
       include: {
-        turma: {
+        curso: {
           select: {
             id: true,
             nome: true,
@@ -317,32 +317,32 @@ export class MatriculasService {
     }
 
     // Se está mudando de turma, verificar capacidade
-    if (updateMatriculaDto.turmaId && updateMatriculaDto.turmaId !== matricula.turmaId) {
+    if (updateMatriculaDto.cursoId && updateMatriculaDto.cursoId !== matricula.cursoId) {
       const turma = await this.prisma.turma.findUnique({
-        where: { id: updateMatriculaDto.turmaId },
-        include: {
-          matriculas: {
-            where: {
-              ativo: true,
-              statusMatricula: 'ativa',
-            },
-          },
-        },
+        where: { id: updateMatriculaDto.cursoId },
+        // include: {
+        //   matriculas: {
+        //     where: {
+        //       ativo: true,
+        //       statusMatricula: 'ativa',
+        //     },
+        //   },
+        // },
       });
 
       if (!turma) {
         throw new NotFoundException('Turma não encontrada');
       }
 
-      if (turma.matriculas.length >= turma.capacidade) {
-        throw new BadRequestException('Turma está lotada');
-      }
+      // if (turma.matriculas.length >= turma.capacidade) {
+      //   throw new BadRequestException('Turma está lotada');
+      // }
     }
 
     const updated = await this.prisma.matricula.update({
       where: { id },
       data: {
-        turmaId: updateMatriculaDto.turmaId,
+        turmaId: updateMatriculaDto.cursoId,
         statusMatricula: updateMatriculaDto.statusMatricula,
         valorMensalidade: updateMatriculaDto.valorMensalidade,
         desconto: updateMatriculaDto.desconto,
@@ -449,16 +449,16 @@ export class MatriculasService {
 
     const turma = await this.prisma.turma.findUnique({
       where: { id: turmaId },
-      include: { nivelEnsino: true },
+      include: { curso: true },
     });
 
     if (!turma) {
       throw new NotFoundException('Turma não encontrada');
     }
 
-    const preco = await this.prisma.precoMensalidade.findFirst({
+    const preco = await this.prisma.precoCurso.findFirst({
       where: {
-        nivelEnsinoId: turma.nivelEnsinoId,
+        nivelEnsinoId: turma.curso,
         anoLetivo,
         ativo: true,
       },
@@ -466,7 +466,7 @@ export class MatriculasService {
 
     if (!preco) {
       throw new NotFoundException(
-        `Preço não definido para ${turma.nivelEnsino.nome} no ano ${anoLetivo}`
+        `Preço não definido para ${turma.curso.nome} no ano ${anoLetivo}`
       );
     }
 

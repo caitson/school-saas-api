@@ -16,7 +16,7 @@ const prisma = new PrismaClient({ adapter });
 async function main() {
   console.log('🌱 Iniciando seed...');
 
-  const jardin = await prisma.nivelEnsino.create({
+  const jardin = await prisma.curso.create({
     data: {
       nome: 'Jardim',
       codigo: 'JARDIM',
@@ -24,7 +24,7 @@ async function main() {
     },
   });
 
-  const primaria = await prisma.nivelEnsino.create({
+  const primaria = await prisma.curso.create({
     data: {
       nome: 'Primária',
       codigo: 'PRIMARIA',
@@ -32,7 +32,7 @@ async function main() {
     },
   });
 
-  const secundaria = await prisma.nivelEnsino.create({
+  const secundaria = await prisma.curso.create({
     data: {
       nome: 'Secundária',
       codigo: 'SECUNDARIA',
@@ -119,11 +119,11 @@ async function main() {
     },
   });
 
-  await prisma.precoMensalidade.createMany({
+  await prisma.precoCurso.createMany({
     data: [
-      { nivelEnsinoId: jardin.id, anoLetivo: 2026, valorMensalidade: 500, valorMatricula: 25000 },
-      { nivelEnsinoId: primaria.id, anoLetivo: 2026, valorMensalidade: 1000, valorMatricula: 35000  },
-      { nivelEnsinoId: secundaria.id, anoLetivo: 2026, valorMensalidade: 1500, valorMatricula: 45000  },
+      { cursoId: jardin.id, anoLetivo: 2026, valorMensalidade: 500, valorMatricula: 25000 },
+      { cursoId: primaria.id, anoLetivo: 2026, valorMensalidade: 1000, valorMatricula: 35000  },
+      { cursoId: secundaria.id, anoLetivo: 2026, valorMensalidade: 1500, valorMatricula: 45000  },
     ],
   });
 

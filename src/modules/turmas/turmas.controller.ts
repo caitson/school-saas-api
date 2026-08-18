@@ -52,7 +52,7 @@ export class TurmasController {
     @Query('limit') limit?: number,
     @Query('search') search?: string,
   ) {
-    return this.turmasService.getAlunosByTurma(id, {
+    return this.turmasService.getAlunosByCurso(id, {
       page: page || 1,
       limit: limit || 10,
       search,
@@ -65,7 +65,7 @@ export class TurmasController {
   @ApiOperation({ summary: 'Buscar todos os alunos de uma turma (sem paginação)' })
   @ApiParam({ name: 'id', description: 'ID da turma', type: 'number' })
   getAlunosByTurmaAll(@Param('id', ParseIntPipe) id: number) {
-    return this.turmasService.getAlunosByTurmaAll(id);
+    return this.turmasService.getAlunosByCursoAll(id);
   }
 // }
 

@@ -12,7 +12,7 @@ export class CreateMatriculaDto {
   @ApiProperty({ example: 'cm...' })
   @IsNumber()
   @IsNotEmpty()
-  turmaId?: number;
+  cursoId?: number;
 
   @ApiProperty({ example: 2026 })
   @IsNumber()

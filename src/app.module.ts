@@ -19,7 +19,8 @@ import { DisciplinasModule } from './modules/disciplinas/disciplinas.module';
 import { ComunicadoModule } from './modules/comunicado/comunicado.module';
 import { FinanceiroModule } from './modules/financeiro/financeiro.module';
 import { RhModule } from './modules/rh/rh.module';
-import { NiveisEnsinoModule } from './modules/niveis-ensino/niveis-ensino.module';
+import { CursosModule } from './modules/cursos/cursos.module';
+import { CursoDisciplinaModule } from './modules/curso-disciplina/curso-disciplina.module';
 
 @Module({
   imports: [
@@ -42,7 +43,9 @@ import { NiveisEnsinoModule } from './modules/niveis-ensino/niveis-ensino.module
     ComunicadoModule,
     FinanceiroModule,
     RhModule,
-    NiveisEnsinoModule
+    CursosModule,
+    CursosModule,
+    CursoDisciplinaModule
   ],
   controllers: [AppController],
   providers: [

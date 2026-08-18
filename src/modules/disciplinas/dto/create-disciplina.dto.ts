@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsOptional, IsBoolean, IsNumber, Min } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsBoolean } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateDisciplinaDto {
@@ -17,10 +17,10 @@ export class CreateDisciplinaDto {
   @IsString()
   descricao?: string;
 
-  @ApiProperty({ example: 120 })
-  @IsNumber()
-  @Min(1)
-  cargaHoraria: number;
+  // @ApiProperty({ example: 120 })
+  // @IsNumber()
+  // @Min(1)
+  // cargaHoraria: number;
 
   @ApiProperty({ required: false, default: true })
   @IsOptional()

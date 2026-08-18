@@ -11,7 +11,7 @@ export class CreateFaltaDto {
   @ApiProperty({ example: 1 })
   @IsNumber()
   @IsNotEmpty()
-  turmaId: number;
+  cursoId: number;
 
   @ApiProperty({ example: 1 })
   @IsNumber()

@@ -18,6 +18,11 @@ export class CreateTurmaDto {
   @IsNotEmpty()
   ano: number;
 
+  @ApiProperty({ example: 1 })
+  @IsNumber()
+  @IsOptional()
+  serie?: number;
+
   @ApiProperty({ enum: Turno, example: Turno.manha })
   @IsEnum(Turno)
   @IsNotEmpty()
@@ -32,7 +37,7 @@ export class CreateTurmaDto {
   @ApiProperty({ example: 1 })
   @IsNumber()
   @IsNotEmpty()
-  nivelEnsinoId: number;
+  cursoId: number;
 
   @ApiProperty({ required: false, default: true })
   @IsOptional()

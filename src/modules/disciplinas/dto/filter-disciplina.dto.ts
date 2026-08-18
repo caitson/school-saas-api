@@ -20,12 +20,12 @@ export class FilterDisciplinaDto extends PaginationDto {
   @IsBoolean()
   ativo?: boolean;
 
-  @ApiProperty({ required: false, description: 'Carga horária mínima' })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  cargaHorariaMin?: number;
+  // @ApiProperty({ required: false, description: 'Carga horária mínima' })
+  // @IsOptional()
+  // @Type(() => Number)
+  // @IsInt()
+  // @Min(0)
+  // cargaHorariaMin?: number;
 
   @ApiProperty({ required: false, description: 'ID de professor' })
   @IsOptional()

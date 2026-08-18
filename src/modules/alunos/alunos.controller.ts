@@ -70,7 +70,7 @@ export class AlunosController {
     @Query('search') search?: string,
     @Query('ativo') ativo?: boolean,
   ) {
-    return this.alunosService.findAlunosByTurma(turmaId, {
+    return this.alunosService.findAlunosByCurso(turmaId, {
       page: page || 1,
       limit: limit || 10,
       search,

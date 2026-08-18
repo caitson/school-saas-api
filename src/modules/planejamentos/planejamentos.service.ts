@@ -15,7 +15,7 @@ export class PlanejamentosService {
     this.logger.log('📝 Criando planejamento...');
 
     const turma = await this.prisma.turma.findUnique({
-      where: { id: createPlanejamentoDto.turmaId },
+      where: { id: createPlanejamentoDto.cursoId },
     });
     if (!turma) throw new NotFoundException('Turma não encontrada');
 
@@ -31,7 +31,7 @@ export class PlanejamentosService {
 
     const existing = await this.prisma.planejamento.findFirst({
       where: {
-        turmaId: createPlanejamentoDto.turmaId,
+        cursoId: createPlanejamentoDto.cursoId,
         disciplinaId: createPlanejamentoDto.disciplinaId,
         professorId: createPlanejamentoDto.professorId,
         bimestre: createPlanejamentoDto.bimestre,
@@ -44,7 +44,7 @@ export class PlanejamentosService {
     const planejamento = await this.prisma.$transaction(async (prisma) => {
       const novoPlanejamento = await prisma.planejamento.create({
         data: {
-          turmaId: createPlanejamentoDto.turmaId,
+          cursoId: createPlanejamentoDto.cursoId,
           disciplinaId: createPlanejamentoDto.disciplinaId,
           professorId: createPlanejamentoDto.professorId,
           bimestre: createPlanejamentoDto.bimestre,
@@ -178,10 +178,10 @@ export class PlanejamentosService {
       include: {
         turma: {
           include: {
-            matriculas: {
-              where: { ativo: true, statusMatricula: 'ativa' },
-              include: { aluno: { include: { usuario: true } } },
-            },
+            // matriculas: {
+            //   where: { ativo: true, statusMatricula: 'ativa' },
+            //   include: { aluno: { include: { usuario: true } } },
+            // },
           },
         },
         disciplina: true,
@@ -305,11 +305,11 @@ export class PlanejamentosService {
     return { message: 'Planejamento removido com sucesso' };
   }
 
-  async getPlanejamentosByTurma(turmaId: number) {
-    this.logger.log(`📋 Buscando planejamentos da turma ${turmaId}...`);
+  async getPlanejamentosByTurma(cursoId: number) {
+    this.logger.log(`📋 Buscando planejamentos da turma ${cursoId}...`);
 
     return this.prisma.planejamento.findMany({
-      where: { turmaId },
+      where: { cursoId },
       include: {
         disciplina: true,
         professor: { select: { id: true, nome: true, apelido: true } },

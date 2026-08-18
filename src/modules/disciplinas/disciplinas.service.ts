@@ -26,7 +26,6 @@ export class DisciplinasService {
         nome: createDisciplinaDto.nome,
         codigo: createDisciplinaDto.codigo,
         descricao: createDisciplinaDto.descricao,
-        cargaHoraria: createDisciplinaDto.cargaHoraria,
         ativo: createDisciplinaDto.ativo ?? true,
       },
     });
@@ -39,7 +38,7 @@ export class DisciplinasService {
     this.logger.log('📋 Listando disciplinas com paginação...');
 
     const {
-      nome, codigo, ativo, cargaHorariaMin, cargaHorariaMax,
+      nome, codigo, ativo,
       professorId, turmaId, anoLetivo,
       page = 1, limit = 10, sortBy = 'nome', order = 'asc', search
     } = filterDto;
@@ -52,11 +51,11 @@ export class DisciplinasService {
     if (ativo !== undefined) where.ativo = ativo;
 
     // Filtro de carga horária
-    if (cargaHorariaMin !== undefined || cargaHorariaMax !== undefined) {
-      where.cargaHoraria = {};
-      if (cargaHorariaMin !== undefined) where.cargaHoraria.gte = cargaHorariaMin;
-      if (cargaHorariaMax !== undefined) where.cargaHoraria.lte = cargaHorariaMax;
-    }
+    // if (cargaHorariaMin !== undefined || cargaHorariaMax !== undefined) {
+    //   where.cargaHoraria = {};
+    //   if (cargaHorariaMin !== undefined) where.cargaHoraria.gte = cargaHorariaMin;
+    //   if (cargaHorariaMax !== undefined) where.cargaHoraria.lte = cargaHorariaMax;
+    // }
 
     // Filtro por professor (disciplinas que um professor leciona)
     if (professorId) {
@@ -98,24 +97,22 @@ export class DisciplinasService {
           nome: true,
           codigo: true,
           descricao: true,
-          cargaHoraria: true,
           ativo: true,
           updatedAt: true,
           planejamentos: {
             select: {
               id: true,
-              turmaId: true,
+              cursoId: true,
               professorId: true,
               bimestre: true,
               anoLetivo: true,
               status: true,
-              turma: {
+              curso: {
                 select: {
                   id: true,
                   nome: true,
                   codigo: true,
-                  ano: true,
-                  turno: true,
+                  ativo: true,
                 },
               },
               professor: {
@@ -130,7 +127,7 @@ export class DisciplinasService {
             orderBy: {
               anoLetivo: 'desc',
             },
-            take: 10, // Limitar planejamentos retornados
+            take: 10,
           },
         },
         skip,
@@ -202,7 +199,6 @@ export class DisciplinasService {
         nome: true,
         codigo: true,
         descricao: true,
-        cargaHoraria: true,
         ativo: true,
         updatedAt: true,
         planejamentos: {

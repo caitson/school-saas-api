@@ -89,7 +89,7 @@ export class AlunosService {
             statusMatricula: 'ativa',
           },
           include: {
-            turma: {
+            curso: {
               select: {
                 id: true,
                 nome: true,
@@ -157,13 +157,10 @@ export class AlunosService {
               ativo: true,
             },
             include: {
-              turma: {
+              curso: {
                 select: {
                   id: true,
-                  nome: true,
-                  codigo: true,
-                  ano: true,
-                  turno: true,
+                  nome: true,         
                   nivelEnsino: {
                     select: {
                       id: true,
@@ -278,8 +275,8 @@ export class AlunosService {
   }
   }
 
-  async findAlunosByTurma(
-    turmaId: number,
+  async findAlunosByCurso(
+    cursoId: number,
     options: {
       page: number;
       limit: number;
@@ -287,7 +284,7 @@ export class AlunosService {
       ativo?: boolean;
     },
   ) {
-    this.logger.log(`📋 Buscando alunos da turma ${turmaId}...`);
+    this.logger.log(`📋 Buscando alunos da turma ${cursoId}...`);
 
     const { page, limit, search, ativo } = options;
     const skip = Number((page - 1) * limit);
@@ -295,7 +292,7 @@ export class AlunosService {
     const where: any = {
       matriculas: {
         some: {
-          turmaId,
+          cursoId,
           ativo: true,
           statusMatricula: 'ativa',
         },
@@ -305,8 +302,6 @@ export class AlunosService {
     if (ativo !== undefined) {
       where.ativo = ativo;
     }
-
-    // Busca global (nome, apelido, email)
     if (search) {
       where.OR = [
         { nome: { contains: search, mode: 'insensitive' } },
@@ -331,12 +326,12 @@ export class AlunosService {
           },
           matriculas: {
             where: {
-              turmaId,
+              cursoId,
               ativo: true,
               statusMatricula: 'ativa',
             },
             include: {
-              turma: {
+              curso: {
                 select: {
                   id: true,
                   nome: true,
@@ -371,12 +366,12 @@ export class AlunosService {
     };
   }
 
-  async findAlunosByTurmaAll(turmaId: number) {
-    this.logger.log(`📋 Buscando todos os alunos da turma ${turmaId}...`);
+  async findAlunosByTurmaAll(cursoId: number) {
+    this.logger.log(`📋 Buscando todos os alunos da turma ${cursoId}...`);
 
     // Verificar se a turma existe
     const turma = await this.prisma.turma.findUnique({
-      where: { id: turmaId },
+      where: { id: cursoId },
     });
 
     if (!turma) {
@@ -387,7 +382,7 @@ export class AlunosService {
       where: {
         matriculas: {
           some: {
-            turmaId,
+            cursoId,
             ativo: true,
             statusMatricula: 'ativa',
           },
@@ -406,12 +401,12 @@ export class AlunosService {
         },
         matriculas: {
           where: {
-            turmaId,
+            cursoId,
             ativo: true,
             statusMatricula: 'ativa',
           },
           include: {
-            turma: {
+            curso: {
               select: {
                 id: true,
                 nome: true,
@@ -447,7 +442,7 @@ export class AlunosService {
             ativo: true,
           },
           include: {
-            turma: {
+            curso: {
               select: {
                 id: true,
                 nome: true,
@@ -480,7 +475,7 @@ export class AlunosService {
     }
 
     // Calcular turma atual (matrícula ativa)
-    const turmaAtual = aluno.matriculas.find(m => m.statusMatricula === 'ativa')?.turma || null;
+    const turmaAtual = aluno.matriculas.find(m => m.statusMatricula === 'ativa')?.curso || null;
 
     return {
       ...aluno,
@@ -534,7 +529,7 @@ export class AlunosService {
         usuario: true,
         matriculas: {
           where: { ativo: true },
-          include: { turma: true },
+          include: { curso: true },
         },
       },
     });

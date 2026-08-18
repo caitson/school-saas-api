@@ -52,7 +52,7 @@ export class NotasService {
     const nota = await this.prisma.nota.create({
       data: {
         alunoId: createNotaDto.alunoId,
-        turmaId: createNotaDto.turmaId,
+        cursoId: createNotaDto.turmaId,
         disciplinaId: createNotaDto.disciplinaId,
         bimestre: createNotaDto.bimestre,
         valor: createNotaDto.valor,
@@ -72,11 +72,10 @@ export class NotasService {
             },
           },
         },
-        turma: {
+        curso: {
           select: {
             id: true,
             nome: true,
-            ano: true,
           },
         },
         disciplina: true,
@@ -133,12 +132,12 @@ export class NotasService {
               },
             },
           },
-          turma: {
+          curso: {
             select: {
               id: true,
               nome: true,
-              ano: true,
-              turno: true,
+              // ano: true,
+              // turno: true,
             },
           },
           disciplina: {
@@ -198,7 +197,7 @@ export class NotasService {
             },
           },
         },
-        turma: {
+        curso: {
           select: {
             id: true,
             nome: true,
@@ -342,11 +341,11 @@ export class NotasService {
     });
   }
 
-  async getNotasByTurma(turmaId: number) {
-    this.logger.log(`📋 Buscando notas da turma ${turmaId}...`);
+  async getNotasByTurma(cursoId: number) {
+    this.logger.log(`📋 Buscando notas da turma ${cursoId}...`);
 
     return this.prisma.nota.findMany({
-      where: { turmaId },
+      where: { cursoId },
       include: {
         aluno: {
           include: {

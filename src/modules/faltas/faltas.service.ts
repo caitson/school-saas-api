@@ -17,7 +17,7 @@ export class FaltasService {
     const matricula = await this.prisma.matricula.findFirst({
       where: {
         alunoId: createFaltaDto.alunoId,
-        turmaId: createFaltaDto.turmaId,
+        cursoId: createFaltaDto.cursoId,
         anoLetivo: new Date().getFullYear(),
         ativo: true,
         statusMatricula: 'ativa',
@@ -31,7 +31,7 @@ export class FaltasService {
     const existing = await this.prisma.falta.findFirst({
       where: {
         alunoId: createFaltaDto.alunoId,
-        turmaId: createFaltaDto.turmaId,
+        cursoId: createFaltaDto.cursoId,
         disciplinaId: createFaltaDto.disciplinaId,
         data: new Date(createFaltaDto.data),
       },
@@ -44,7 +44,7 @@ export class FaltasService {
     const falta = await this.prisma.falta.create({
       data: {
         alunoId: createFaltaDto.alunoId,
-        turmaId: createFaltaDto.turmaId,
+        cursoId: createFaltaDto.cursoId,
         disciplinaId: createFaltaDto.disciplinaId,
         data: new Date(createFaltaDto.data),
         justificada: createFaltaDto.justificada ?? false,
@@ -65,11 +65,11 @@ export class FaltasService {
             },
           },
         },
-        turma: {
+        curso: {
           select: {
             id: true,
             nome: true,
-            ano: true,
+            // ano: true,
           },
         },
         disciplina: true,
@@ -136,12 +136,12 @@ export class FaltasService {
               },
             },
           },
-          turma: {
+          curso: {
             select: {
               id: true,
               nome: true,
-              ano: true,
-              turno: true,
+              // ano: true,
+              // turno: true,
             },
           },
           disciplina: {
@@ -201,11 +201,11 @@ export class FaltasService {
             },
           },
         },
-        turma: {
+        curso: {
           select: {
             id: true,
             nome: true,
-            ano: true,
+            // ano: true,
           },
         },
         disciplina: true,
@@ -238,11 +238,11 @@ export class FaltasService {
             },
           },
         },
-        turma: {
+        curso: {
           select: {
             id: true,
             nome: true,
-            ano: true,
+            // ano: true,
           },
         },
         disciplina: true,
@@ -294,11 +294,11 @@ export class FaltasService {
             },
           },
         },
-        turma: {
+        curso: {
           select: {
             id: true,
             nome: true,
-            ano: true,
+            // ano: true,
           },
         },
         disciplina: true,
@@ -364,11 +364,11 @@ export class FaltasService {
             },
           },
         },
-        turma: {
+        curso: {
           select: {
             id: true,
             nome: true,
-            ano: true,
+            // ano: true,
           },
         },
         disciplina: true,
@@ -386,11 +386,11 @@ export class FaltasService {
     return this.prisma.falta.findMany({
       where: { alunoId },
       include: {
-        turma: {
+        curso: {
           select: {
             id: true,
             nome: true,
-            ano: true,
+            // ano: true,
           },
         },
         disciplina: true,
@@ -399,11 +399,11 @@ export class FaltasService {
     });
   }
 
-  async getFaltasByTurma(turmaId: number) {
-    this.logger.log(`📋 Buscando faltas da turma ${turmaId}...`);
+  async getFaltasByTurma(cursoId: number) {
+    this.logger.log(`📋 Buscando faltas da turma ${cursoId}...`);
 
     return this.prisma.falta.findMany({
-      where: { turmaId },
+      where: { cursoId },
       include: {
         aluno: {
           include: {

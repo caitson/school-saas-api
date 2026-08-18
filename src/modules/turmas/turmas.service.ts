@@ -1,5 +1,5 @@
 // src/modules/turmas/turmas.service.ts
-import { Injectable, ConflictException, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, ConflictException, NotFoundException, Logger } from '@nestjs/common';
 import { CreateTurmaDto } from './dto/create-turma.dto';
 import { UpdateTurmaDto } from './dto/update-turma.dto';
 import { PrismaService } from 'prisma/prisma.service';
@@ -12,7 +12,7 @@ export class TurmasService {
   constructor(private prisma: PrismaService) { }
 
   async create(createTurmaDto: CreateTurmaDto) {
-    this.logger.log('📝 Criando nova turma...');
+    this.logger.log('📝 Criando nova turma... ');
 
     const existingTurma = await this.prisma.turma.findUnique({
       where: { codigo: createTurmaDto.codigo },
@@ -22,13 +22,25 @@ export class TurmasService {
       throw new ConflictException('Já existe uma turma com este código');
     }
 
+    const existing = await this.prisma.turma.findFirst({
+      where: {
+        cursoId: createTurmaDto.cursoId,
+        ano: createTurmaDto.ano,
+        serie: createTurmaDto.serie,
+      },
+    });
+    
+    if (existing){
+       throw new ConflictException('Já existe uma turma com esta série e ano para este curso');
+    }
+
     const turma = await this.prisma.turma.create({
       data: {
         nome: createTurmaDto.nome,
         codigo: createTurmaDto.codigo,
         ano: createTurmaDto.ano,
         turno: createTurmaDto.turno,
-        nivelEnsinoId: createTurmaDto.nivelEnsinoId,
+        cursoId: createTurmaDto.cursoId,
         capacidade: createTurmaDto.capacidade || 30,
         ativo: createTurmaDto.ativo ?? true,
       },
@@ -121,23 +133,23 @@ export class TurmasService {
       this.prisma.turma.findMany({
         where: filters,
         include: {
-          nivelEnsino: {
+          curso: {
             select: {
               id: true,
               nome: true,
               codigo: true,
             },
           },
-          matriculas: {
-            where: {
-              ativo: true,
-              statusMatricula: 'ativa',
-            },
-            select: {
-              id: true,
-              alunoId: true,
-            },
-          },
+          // matriculas: {
+          //   where: {
+          //     ativo: true,
+          //     statusMatricula: 'ativa',
+          //   },
+          //   select: {
+          //     id: true,
+          //     alunoId: true,
+          //   },
+          // },
           planejamentos: {
             select: {
               id: true,
@@ -158,16 +170,16 @@ export class TurmasService {
               },
             },
           },
-          _count: {
-            select: {
-              matriculas: {
-                where: {
-                  ativo: true,
-                  statusMatricula: 'ativa',
-                },
-              },
-            },
-          },
+          // _count: {
+          //   select: {
+          //     curso: {
+          //       where: {
+          //         ativo: true,
+          //         statusMatricula: 'ativa',
+          //       },
+          //     },
+          //   },
+          // },
         },
         skip,
         take: Number(limit),
@@ -341,22 +353,22 @@ export class TurmasService {
 
     const turma = await this.prisma.turma.findUnique({
       where: { id },
-      include: {
-        matriculas: {
-          where: {
-            statusMatricula: 'ativa',
-          },
-        },
-      },
+      // include: {
+      //   matriculas: {
+      //     where: {
+      //       statusMatricula: 'ativa',
+      //     },
+      //   },
+      // },
     });
 
     if (!turma) {
       throw new NotFoundException('Turma não encontrada');
     }
 
-    if (turma.matriculas.length > 0) {
-      throw new BadRequestException('Turma possui matrículas ativas. Não pode ser removida.');
-    }
+    // if (turma.matriculas.length > 0) {
+    //   throw new BadRequestException('Turma possui matrículas ativas. Não pode ser removida.');
+    // }
 
     await this.prisma.turma.delete({
       where: { id },
@@ -434,21 +446,21 @@ export class TurmasService {
   //   return turma;
   // }
 
-  async getAlunosByTurma(
-    turmaId: number,
+  async getAlunosByCurso(
+    cursoId: number,
     options: {
       page: number;
       limit: number;
       search?: string;
     },
   ) {
-    this.logger.log(`📋 Buscando alunos da turma ${turmaId}...`);
+    this.logger.log(`📋 Buscando alunos da turma ${cursoId}...`);
 
     const { page, limit, search } = options;
     const skip = (page - 1) * limit;
 
     const turma = await this.prisma.turma.findUnique({
-      where: { id: turmaId },
+      where: { id: cursoId },
     });
 
     if (!turma) {
@@ -459,7 +471,7 @@ export class TurmasService {
     const where: any = {
       matriculas: {
         some: {
-          turmaId,
+          cursoId,
           ativo: true,
           statusMatricula: 'ativa',
         },
@@ -490,12 +502,12 @@ export class TurmasService {
           },
           matriculas: {
             where: {
-              turmaId,
+              cursoId,
               ativo: true,
               statusMatricula: 'ativa',
             },
             include: {
-              turma: {
+              curso: {
                 select: {
                   id: true,
                   nome: true,
@@ -530,11 +542,11 @@ export class TurmasService {
     };
   }
 
-  async getAlunosByTurmaAll(turmaId: number) {
-    this.logger.log(`📋 Buscando todos os alunos da turma ${turmaId}...`);
+  async getAlunosByCursoAll(cursoId: number) {
+    this.logger.log(`📋 Buscando todos os alunos da turma ${cursoId}...`);
 
     const turma = await this.prisma.turma.findUnique({
-      where: { id: turmaId },
+      where: { id: cursoId },
     });
 
     if (!turma) {
@@ -545,7 +557,7 @@ export class TurmasService {
       where: {
         matriculas: {
           some: {
-            turmaId,
+            cursoId,
             ativo: true,
             statusMatricula: 'ativa',
           },
@@ -564,12 +576,12 @@ export class TurmasService {
         },
         matriculas: {
           where: {
-            turmaId,
+            cursoId,
             ativo: true,
             statusMatricula: 'ativa',
           },
           include: {
-            turma: {
+            curso: {
               select: {
                 id: true,
                 nome: true,

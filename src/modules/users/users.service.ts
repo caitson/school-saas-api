@@ -116,11 +116,10 @@ export class UsersService {
                   codigo: true,
                 },
               },
-              turma: {
+              curso: {
                 select: {
                   id: true,
                   nome: true,
-                  ano: true,
                 },
               },
             },
@@ -229,11 +228,10 @@ export class UsersService {
             select: {
               id: true,
               disciplina: true,
-              turma: {
+              curso: {
                 select: {
                   id: true,
                   nome: true,
-                  ano: true,
                 },
               },
             },
